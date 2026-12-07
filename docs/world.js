@@ -207,16 +207,16 @@
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
       let dx = 0, dy = 0;
       for (const wv of waves) { const ph = 6.283 * (wv.kx * x + wv.ky * y) / N + wv.p, cs = Math.cos(ph) * wv.a; dx += cs * wv.kx; dy += cs * wv.ky; }
-      const nx = -dx * 0.03, ny = -dy * 0.03, nz = 1, l = Math.hypot(nx, ny, nz), i = (y * N + x) * 4;
+      const nx = -dx * 0.016, ny = -dy * 0.016, nz = 1, l = Math.hypot(nx, ny, nz), i = (y * N + x) * 4;
       img.data[i] = (nx / l * 0.5 + 0.5) * 255; img.data[i + 1] = (ny / l * 0.5 + 0.5) * 255; img.data[i + 2] = (nz / l * 0.5 + 0.5) * 255; img.data[i + 3] = 255;
     }
     g.putImageData(img, 0, 0); const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; return t;
   })();
   const water = new T.Water(new T.PlaneGeometry(5000, 5000), {
     textureWidth: 512, textureHeight: 512, waterNormals: waveTex, sunDirection: new T.Vector3(0.7, 0.2, 0.3).normalize(),
-    sunColor: 0xffc49a, waterColor: 0x0d1b2c, distortionScale: 1.7, fog: true, alpha: 1,
+    sunColor: 0xffc49a, waterColor: 0x0d1b2c, distortionScale: 0.85, fog: true, alpha: 1,
   });
-  water.rotation.x = -Math.PI / 2; water.position.set(700, -6, 0); water.material.uniforms.size.value = 2.6; scene.add(water); W.water = water;
+  water.rotation.x = -Math.PI / 2; water.position.set(700, -6, 0); water.material.uniforms.size.value = 3.6; scene.add(water); W.water = water;
   // refresh the reflection every other frame: half the cost, no visible difference
   { const draw = water.onBeforeRender; let k = 0; water.onBeforeRender = function (...a) { if ((k++ & 1) === 0) draw.apply(this, a); }; }
   boxes([[SHORE_A - 2, -3, 60, 4, 6, 400], [SHORE_B + 2, -3, 60, 4, 6, 400], [(-500 + SHORE_A) / 2, -3, -138, SHORE_A + 500, 6, 4], [(SHORE_B + 1900) / 2, -3, -138, 1900 - SHORE_B, 6, 4], [700, -3, -262, 2400, 6, 4]], '#2b2826');
@@ -463,13 +463,13 @@
   {
     const SUN_DIR = new T.Vector3(-1, 0.062, -0.003).normalize(); // sets right at the end of the avenue
     const g = new T.SphereGeometry(2790, 64, 64), p = g.attributes.position, cols = [], v = new T.Vector3();
-    const stops = [[-1.01, '#2a1c2c'], [-0.015, '#b8401f'], [0.0, '#ff5a1f'], [0.022, '#ff8a3c'], [0.045, '#f3b07e'], [0.08, '#a9c6cf'], [0.15, '#5e93bd'], [0.28, '#2e5e98'], [0.5, '#173468'], [0.75, '#0f2250'], [1.01, '#0a1638']];
-    const glowC = lin('#ffe6b0'), warm = lin('#ff5a24');
+    const stops = [[-1.01, '#2a1c2c'], [-0.015, '#c0502a'], [0.0, '#ff6a2a'], [0.016, '#ff9548'], [0.034, '#ffc86e'], [0.052, '#fbd9a0'], [0.072, '#f2b8b8'], [0.095, '#dfb3c9'], [0.125, '#b7c2d8'], [0.18, '#7aa3c8'], [0.3, '#3d6aa2'], [0.5, '#1a3a70'], [0.75, '#10244f'], [1.01, '#0a1638']];
+    const glowC = lin('#fff1c4'), warm = lin('#ff8a3a');
     for (let i = 0; i < p.count; i++) {
       v.set(p.getX(i), p.getY(i), p.getZ(i)).normalize(); const y = v.y; let c = lin(stops[0][1]);
       for (let k = 0; k < stops.length - 1; k++) if (y >= stops[k][0] && y <= stops[k + 1][0]) { const t = (y - stops[k][0]) / (stops[k + 1][0] - stops[k][0]); c = lin(stops[k][1]).lerp(lin(stops[k + 1][1]), t); }
       const a = Math.max(0, v.dot(SUN_DIR));
-      c.lerp(warm, Math.pow(a, 4) * 0.6 * (1 - Math.min(1, Math.abs(y) * 5)));
+      c.lerp(warm, Math.pow(a, 4) * 0.42 * (1 - Math.min(1, Math.abs(y) * 5))); c.lerp(lin('#ffd98a'), Math.pow(a, 10) * 0.45 * (1 - Math.min(1, Math.abs(y) * 3)));
       c.lerp(glowC, Math.pow(a, 24) * 0.9);
       cols.push(c.r, c.g, c.b);
     }
@@ -513,7 +513,7 @@
     W.sun.userData.dir.copy(sunDir).multiplyScalar(2600);
     sunLight.position.copy(sunDir).multiplyScalar(500);
     const wu = W.water.material.uniforms;
-    wu.time.value = time * 0.6;
+    wu.time.value = time * 0.35;
     wu.waterColor.value.copy(WATER_N).lerp(WATER_D, d);
     wu.sunDirection.value.copy(sunDir).setY(Math.max(0.08, sunDir.y)).normalize();
     wu.sunColor.value.setRGB(1.0, 0.72, 0.5).multiplyScalar(0.25 + 0.75 * d);
@@ -651,7 +651,7 @@
       for (let i = 0; i < 70; i++) {
         const x = rr(60, 964), y = 128 + Math.sin(x / 140 + seedK) * 26 + rr(-24, 24), rx = rr(60, 190), ry = rr(5, 16);
         const gr = g.createRadialGradient(x, y, 0, x, y, rx);
-        const col = hot ? (rnd() < 0.6 ? '255,92,54' : '255,140,80') : (rnd() < 0.6 ? '214,70,118' : '240,96,110');
+        const r0 = rnd(), col = hot ? (r0 < 0.4 ? '255,120,70' : r0 < 0.7 ? '255,190,110' : '245,140,160') : (r0 < 0.45 ? '214,86,130' : r0 < 0.75 ? '240,130,150' : '250,180,150');
         gr.addColorStop(0, `rgba(${col},${rr(0.35, 0.6)})`); gr.addColorStop(1, `rgba(${col},0)`);
         g.fillStyle = gr; g.save(); g.translate(x, y); g.scale(1, ry / rx); g.translate(-x, -y); g.beginPath(); g.arc(x, y, rx, 0, 7); g.fill(); g.restore();
       }
@@ -666,7 +666,7 @@
       sp.material.rotation = rr(-0.12, 0.12);
       sp.userData.dir = new T.Vector3(Math.cos(az) * Math.cos(el), Math.sin(el), Math.sin(az) * Math.cos(el)).multiplyScalar(dist);
       sp.userData.base = el < 0.08 ? rr(0.75, 1) : rr(0.45, 0.8); sp.userData.drift = rr(-0.004, 0.004);
-      sp.renderOrder = -1; cloudGroup.add(sp);
+      sp.renderOrder = -0.95 + i * 0.01; cloudGroup.add(sp); // after the sky domes, fixed order
     }
   }
   const birds = [];
@@ -688,7 +688,7 @@
   W.updateSky = (t, d, camPos) => {
     cloudGroup.visible = d > 0.02;
     if (cloudGroup.visible) for (const c of cloudGroup.children) {
-      c.position.copy(camPos).add(c.userData.dir); c.position.x += Math.sin(t * c.userData.drift) * 40;
+      c.position.copy(camPos).add(c.userData.dir);
       c.material.opacity = d * c.userData.base;
     }
     for (const b of birds) {
@@ -744,6 +744,32 @@
     jet.position.set(150 + u * 1500, 330 + u * 40, 700 - u * 300);
     navR.material.opacity = navG.material.opacity = 0.9;
     strobe.material.opacity = (t % 1.4) < 0.08 ? 1 : 0;
+  };
+
+
+  // Sun rays: soft shafts fanning out from the low sun, gently breathing
+  const rayGroup = new T.Group(); scene.add(rayGroup);
+  {
+    const rayTex = canvasTex(64, 512, (g) => {
+      const gr = g.createLinearGradient(0, 0, 0, 512); gr.addColorStop(0, 'rgba(255,236,190,.9)'); gr.addColorStop(0.25, 'rgba(255,214,150,.45)'); gr.addColorStop(1, 'rgba(255,190,130,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, 64, 512);
+      const side = g.createLinearGradient(0, 0, 64, 0); side.addColorStop(0, 'rgba(0,0,0,1)'); side.addColorStop(0.5, 'rgba(0,0,0,0)'); side.addColorStop(1, 'rgba(0,0,0,1)');
+      g.globalCompositeOperation = 'destination-out'; g.fillStyle = side; g.fillRect(0, 0, 64, 512);
+    }, true);
+    seed = 8181;
+    for (let i = 0; i < 11; i++) {
+      const sp = new T.Sprite(new T.SpriteMaterial({ map: rayTex, transparent: true, depthWrite: false, depthTest: true, fog: false, blending: T.AdditiveBlending, color: lin('#ffd9a8') }));
+      sp.center.set(0.5, 1); sp.renderOrder = -0.5;
+      sp.userData = { ang: Math.PI - 1.15 + i * 0.23 + rr(-0.05, 0.05), w: rr(60, 150), len: rr(900, 1600), base: rr(0.09, 0.17), ph: rr(0, 6) }; // fan upward from the sun
+      sp.material.rotation = sp.userData.ang; sp.scale.set(sp.userData.w, sp.userData.len, 1);
+      rayGroup.add(sp);
+    }
+  }
+  W.updateRays = (t, d, camPos) => {
+    rayGroup.visible = d > 0.05;
+    if (!rayGroup.visible) return;
+    rayGroup.position.copy(camPos).add(W.sun.userData.dir.clone().multiplyScalar(0.92));
+    for (const r of rayGroup.children) r.material.opacity = d * r.userData.base * (0.75 + 0.25 * Math.sin(t * 0.25 + r.userData.ph));
   };
 
   W.updateTraffic = (t) => {
