@@ -278,21 +278,21 @@
     g.fillStyle = e.color; g.fillRect(0, 0, w, 50);
     g.fillStyle = '#fff'; g.font = '700 22px Inconsolata, monospace'; g.textAlign = 'left'; g.textBaseline = 'middle';
     g.fillText('NIGHT LINE', PAD, 26); g.textAlign = 'right'; g.fillText(`${k + 1} OF ${EXPERIENCE.length}`, w - PAD, 26);
-    // header: logo, big company name, dates (a wide wordmark replaces the circle and name)
-    if (e.wide) {
-      g.fillStyle = '#fff'; g.fillRect(PAD, 62, w - 2 * PAD, 108); g.strokeStyle = e.color; g.lineWidth = 3; g.strokeRect(PAD, 62, w - 2 * PAD, 108);
-      if (img) { const dh = 100, dw = dh * img.width / img.height, k2 = Math.min(1, (w - 2 * PAD - 20) / dw); g.imageSmoothingQuality = 'high'; g.drawImage(img, w / 2 - dw * k2 / 2, 116 - dh * k2 / 2, dw * k2, dh * k2); }
-      g.textAlign = 'right'; g.textBaseline = 'alphabetic'; g.fillStyle = e.color; g.font = '700 22px Inconsolata, monospace'; g.fillText(e.when.toUpperCase(), w - PAD, 206);
-      g.textAlign = 'left'; g.fillStyle = '#3a2c1e'; fit(g, e.role, 800, 28, 270); g.fillText(e.role, PAD, 206);
-    } else {
-    g.fillStyle = '#fff'; g.beginPath(); g.arc(PAD + 44, 112, 44, 0, 7); g.fill(); g.strokeStyle = e.color; g.lineWidth = 5; g.stroke();
-    if (img) { const s = 66, a = img.width / img.height; const iw = a > 1 ? s : s * a, ih = a > 1 ? s / a : s; g.drawImage(img, PAD + 44 - iw / 2, 112 - ih / 2, iw, ih); }
-    else if (e.letter) { g.fillStyle = e.color; g.textAlign = 'center'; g.font = '800 46px Archivo, Arial'; g.fillText(e.letter, PAD + 44, 115); }
+    // header: round logo, big company name, dates
+    const LX = PAD + 44, LY = 112, LR = 44;
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(LX, LY, LR, 0, 7); g.fill();
+    if (img) {
+      g.save(); g.beginPath(); g.arc(LX, LY, LR - 2, 0, 7); g.clip(); g.imageSmoothingQuality = 'high';
+      const [sx, sy, sw, sh] = e.logoCrop || [0, 0, img.width, img.height];
+      const fill = e.logoCrop ? 0.78 : 1, s = (LR - 2) * 2 * fill, k2 = Math.max(s / sw, s / sh);
+      g.drawImage(img, sx, sy, sw, sh, LX - sw * k2 / 2, LY - sh * k2 / 2, sw * k2, sh * k2);
+      g.restore();
+    } else if (e.letter) { g.fillStyle = e.color; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '800 46px Archivo, Arial'; g.fillText(e.letter, LX, LY + 3); }
+    g.strokeStyle = e.color; g.lineWidth = 5; g.beginPath(); g.arc(LX, LY, LR, 0, 7); g.stroke();
     g.textAlign = 'left'; g.textBaseline = 'alphabetic';
     g.fillStyle = '#1a1410'; fit(g, e.org, 900, 60, w - 138 - PAD); g.fillText(e.org, 130, 118);
     g.fillStyle = e.color; g.font = '700 22px Inconsolata, monospace'; g.fillText(e.when.toUpperCase(), 132, 150);
     g.fillStyle = '#3a2c1e'; fit(g, e.role, 800, 32, w - 2 * PAD); g.fillText(e.role, PAD, 206);
-    }
     g.fillStyle = 'rgba(80,50,20,.28)'; g.fillRect(PAD, 224, w - 2 * PAD, 2);
     // stat band pinned to the bottom
     const SB = h - 112;
@@ -333,69 +333,64 @@
     return { x, g, face, side, sideBase, halo, col };
   });
 
-  // ---------- Skill constellations ----------
-  // Laid out in screen pixels on a plane ahead of the camera, so labels stay readable on any screen.
+  // ---------- Skill constellations over the river ----------
+  // Three figures side by side in the sky, shaped like real constellations (Big Dipper, Cassiopeia,
+  // Orion), drawn star by star as the train crosses.
   const cons = new T.Group(); scene.add(cons);
-  const CONS_Z = 650;
-  function textSprite(txt, color, weight = 700) {
+  const camMid = V3(959 - 28, 13, 7), C = V3(1450, 330, -640);
+  const D = C.clone().sub(camMid).normalize(), R = D.clone().cross(V3(0, 1, 0)).normalize(), U = R.clone().cross(D).normalize();
+  const origin = camMid.clone().add(D.clone().multiplyScalar(650));
+  const at = (u, v) => origin.clone().add(R.clone().multiplyScalar(u)).add(U.clone().multiplyScalar(v));
+  function textSprite(txt, color, h, weight = 700) {
     const c = document.createElement('canvas'); let g = c.getContext('2d');
     g.font = `${weight} 72px Archivo, Arial`;
     c.width = Math.ceil(g.measureText(txt).width + 48); c.height = 128; g = c.getContext('2d');
     g.font = `${weight} 72px Archivo, Arial`; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.shadowColor = 'rgba(0,0,0,.95)'; g.shadowBlur = 12; g.fillStyle = color; g.fillText(txt, c.width / 2, 64);
     const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; t.anisotropy = 8;
-    const sp = new T.Sprite(new T.SpriteMaterial({ map: t, transparent: true, depthWrite: false, depthTest: false, fog: false, toneMapped: false, color: new T.Color(0.92, 0.92, 0.92) }));
-    sp.renderOrder = 10; sp.userData.aspect = c.width / 128; return sp;
+    const sp = new T.Sprite(new T.SpriteMaterial({ map: t, transparent: true, depthWrite: false, depthTest: true, fog: false, color: new T.Color(0.93, 0.93, 0.93) }));
+    sp.scale.set(h * c.width / 128, h, 1); sp.renderOrder = 10; return sp;
   }
-  const groups = SKILLS.map((grp) => {
-    const stars = grp.items.map((name) => {
-      const glowC = lin(grp.color).lerp(new T.Color(1, 1, 1), 0.4).multiplyScalar(1.25);
-      const star = new T.Sprite(new T.SpriteMaterial({ map: W.GLOW, color: glowC, blending: T.AdditiveBlending, transparent: true, depthWrite: false, depthTest: false, fog: false }));
-      star.renderOrder = 9; cons.add(star);
-      const lab = textSprite(name, '#ffffff', 700); cons.add(lab);
+  // [x, y] in units; edges join star indexes. Stars are revealed in index order.
+  const FIGURES = [
+    { // Big Dipper, with Polaris at the end
+      pts: [[-2.6, 1.3], [-1.9, 0.75], [-1.2, 0.45], [-0.4, 0.4], [-0.35, -0.6], [0.85, -0.7], [0.95, 0.35], [1.7, 1.05], [2.1, 2.0], [-3.1, 2.1]],
+      labels: 'lababbrrla',
+      edges: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [3, 6], [6, 7], [7, 8], [0, 9]] },
+    { // Cassiopeia's W, with a crown above
+      pts: [[-2.2, 0.6], [-1.2, -0.5], [-0.2, 0.3], [0.8, -0.6], [1.8, 0.5], [1.1, 1.5], [-0.4, 1.6], [2.6, -0.3]],
+      labels: 'abbbraab',
+      edges: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [2, 6], [4, 7]] },
+    { // Orion: head, shoulders, belt, feet, club and shield
+      pts: [[0, 2.1], [-1.0, 1.35], [1.05, 1.45], [-0.6, -0.05], [0, 0.12], [0.6, 0.29], [-0.95, -1.5], [1.05, -1.4], [-1.7, 2.2], [1.75, 0.75]],
+      labels: 'abrlbrbbar',
+      edges: [[0, 1], [0, 2], [1, 3], [2, 5], [3, 4], [4, 5], [3, 6], [5, 7], [1, 8], [2, 9]] },
+  ];
+  const CENT = [[-318, 62], [0, 168], [292, 58]], SCALE = [48, 50, 47];
+  const groups = SKILLS.map((grp, gi) => {
+    const fig = FIGURES[gi], n = Math.min(grp.items.length, fig.pts.length), [cu, cv] = CENT[gi], sc = SCALE[gi];
+    const uv = fig.pts.slice(0, n).map(([x, y]) => [cu + x * sc, cv + y * sc]);
+    const cx = uv.reduce((s, p) => s + p[0], 0) / n, cy = uv.reduce((s, p) => s + p[1], 0) / n;
+    const glowC = lin(grp.color).lerp(new T.Color(1, 1, 1), 0.45).multiplyScalar(1.5);
+    const stars = grp.items.slice(0, n).map((name, k) => {
+      const [u, v] = uv[k], p = at(u, v);
+      const star = new T.Sprite(new T.SpriteMaterial({ map: W.GLOW, color: glowC, blending: T.AdditiveBlending, transparent: true, depthWrite: false, depthTest: true, fog: false }));
+      star.scale.set(16, 16, 1); star.position.copy(p); star.renderOrder = 9; cons.add(star);
+      // label pushed away from the figure's centre so it doesn't sit on a line
+      const lab = textSprite(name, '#ffffff', 27, 700), side = (fig.labels || '')[k] || 'a', hw = lab.scale.x / 2;
+      const off = { a: [0, 22], b: [0, -22], l: [-hw - 13, 0], r: [hw + 13, 0] }[side];
+      lab.position.copy(at(u + off[0], v + off[1]));
+      cons.add(lab);
       return { star, lab };
     });
-    const lg = new T.BufferGeometry(); lg.setAttribute('position', new T.Float32BufferAttribute(new Float32Array(Math.max(0, grp.items.length - 1) * 6), 3));
-    const line = new T.LineSegments(lg, new T.LineBasicMaterial({ color: lin(grp.color), transparent: true, opacity: 0.8, blending: T.AdditiveBlending, depthTest: false, depthWrite: false, fog: false }));
-    line.renderOrder = 8; line.frustumCulled = false; cons.add(line);
-    const title = textSprite(grp.group.toUpperCase(), grp.color, 800); cons.add(title);
-    return { stars, line, title, n: grp.items.length };
+    const edges = fig.edges.filter(([i, j]) => i < n && j < n).sort((e1, e2) => Math.max(...e1) - Math.max(...e2));
+    const lg = new T.BufferGeometry().setFromPoints(edges.flatMap(([i, j]) => [at(...uv[i]), at(...uv[j])]));
+    const line = new T.LineSegments(lg, new T.LineBasicMaterial({ color: lin(grp.color).multiplyScalar(1.1), transparent: true, opacity: 0.85, blending: T.AdditiveBlending, depthTest: true, depthWrite: false, fog: false }));
+    line.renderOrder = 8; cons.add(line);
+    const top = Math.max(...uv.map((p) => p[1]));
+    const title = textSprite(grp.group.toUpperCase(), grp.color, 38, 800); title.position.copy(at(cx, top + 52)); cons.add(title);
+    return { stars, line, title, n, edgeMax: edges.map((e) => Math.max(...e)) };
   });
-  let consKey = '', consUnit = 1;
-  function layoutCons() {
-    const w = innerWidth, h = innerHeight, key = w + 'x' + h + ':' + camera.fov.toFixed(1);
-    if (key === consKey) return; consKey = key;
-    const unit = (2 * CONS_Z * Math.tan(camera.fov * Math.PI / 360)) / h; consUnit = unit;
-    const at = (px, py) => new T.Vector3((px - w / 2) * unit, (h / 2 - py) * unit, -CONS_Z);
-    const narrow = w < 820;
-    const labPx = narrow ? 13 : Math.max(16, Math.min(21, w / 72)), titlePx = narrow ? 15 : labPx * 1.3;
-    const size = (sp, px) => { const sh = px * (128 / 72) * unit; sp.scale.set(sh * sp.userData.aspect, sh, 1); };
-    let ny = Math.max(150, h * 0.19);
-    groups.forEach((g, gi) => {
-      const pts = [];
-      if (!narrow) {
-        const rowY = Math.max(178, h * 0.27) + gi * Math.max(138, h * 0.215), x0 = w * 0.08, x1 = w * 0.92, step = (x1 - x0) / Math.max(1, g.n - 1);
-        g.stars.forEach((s, k) => {
-          const up = k % 2 === 0, px = x0 + step * k, py = rowY + (up ? -12 : 12);
-          pts.push(at(px, py)); s.lab.position.copy(at(px, py + (up ? -(labPx + 8) : labPx + 8)));
-        });
-        g.title.position.copy(at(x0 - 16 + (titlePx * g.title.userData.aspect * (128 / 72)) / 2, rowY - 12 - labPx - titlePx - 8));
-      } else {
-        const cols = 3, step = w / cols;
-        g.title.position.copy(at(w / 2, ny)); ny += 30;
-        g.stars.forEach((s, k) => {
-          const px = step * (k % cols + 0.5), py = ny + Math.floor(k / cols) * 40;
-          pts.push(at(px, py)); s.lab.position.copy(at(px, py + 17));
-        });
-        ny += Math.ceil(g.n / cols) * 40 + 14;
-      }
-      g.stars.forEach((s, k) => { s.star.position.copy(pts[k]); size(s.lab, labPx); });
-      size(g.title, titlePx);
-      const arr = g.line.geometry.attributes.position.array;
-      for (let k = 0; k < g.n - 1; k++) { pts[k].toArray(arr, k * 6); pts[k + 1].toArray(arr, k * 6 + 3); }
-      g.line.geometry.attributes.position.needsUpdate = true;
-    });
-  }
   function V3(x, y, z) { return new T.Vector3(x, y, z); }
 
   // ---------- Billboard canyon for achievements (a Times Square-style stretch beside the El) ----------
@@ -556,7 +551,7 @@
       const walk = { p: V(lx - 4.3, 15.2, 21.0), t: V(lx, 15.3, 13.9) }, w = smooth(0.05, 0.13, f);
       return { p: chase.p.lerp(walk.p, w), t: chase.t.lerp(walk.t, w), fov: 52 };
     },
-    (f, x) => ({ p: V(x - 28, 13, 7), t: V(x + 140, 128, -160), fov: 56 }),
+    (f, x) => ({ p: V(x - 28, 13, 7), t: V(x + 140, 112, -160), fov: 58 }),
     (f, x) => ({ p: V(HEAD_C + 26, 13.5 + f * 1.5, 13), t: V(HEAD_C - 120, 12, -4), fov: 54 }),
     (f) => { const C = W.AW_COLS, n = C.length, u = clamp(f * 1.4 - 0.05) * (n - 1), k = Math.min(n - 2, Math.floor(u)), cx = lerp(C[k], C[k + 1], smooth(0.2, 0.8, u - k)); return { p: V(cx, 15, -7.4), t: V(cx, 14, 38), fov: 62, hf: 54 }; },
     (f, x) => ({ p: V(x + 40 - f * 6, 30, 36), t: V(x - 32, 8, 0), fov: 50 }),
@@ -684,17 +679,16 @@
     cons.visible = cvis > 0.01;
     let lit = 0;
     if (cons.visible) {
-      layoutCons(); cons.position.copy(camera.position); cons.quaternion.copy(camera.quaternion);
       const ff = i === 3 ? f : i > 3 ? 1 : 0;
       groups.forEach((g, gi) => {
         const pg = clamp((ff - gi * 0.24) / 0.34) * g.n;
         g.stars.forEach((s, k) => {
           const o = clamp(pg - k); if (o > 0.5) lit++;
           const tw = 1 + 0.12 * Math.sin(time * 3 + k * 1.7 + gi);
-          s.star.material.opacity = o * cvis; const ss = 20 * consUnit * tw * (0.6 + 0.4 * o); s.star.scale.set(ss, ss, 1);
+          s.star.material.opacity = o * cvis; const ss = 16 * tw * (0.6 + 0.4 * o); s.star.scale.set(ss, ss, 1);
           s.lab.material.opacity = clamp(o * 1.5 - 0.5) * cvis;
         });
-        g.line.geometry.setDrawRange(0, Math.max(0, Math.floor(pg) - 1) * 2 + (pg % 1 > 0.5 && pg < g.n ? 2 : 0));
+        g.line.geometry.setDrawRange(0, g.edgeMax.filter((mx) => mx < pg - 0.5).length * 2);
         g.line.material.opacity = 0.75 * cvis;
         g.title.material.opacity = clamp(pg) * cvis;
       });
