@@ -159,21 +159,67 @@
   }
 
   // Ground: two shores, far shore, river
-  const asphalt = new T.MeshStandardMaterial({ color: lin('#17171d'), roughness: 0.95 });
-  const walk = new T.MeshStandardMaterial({ color: lin('#26252b'), roughness: 1 });
-  function plane(x0, x1, z0, z1, y, mat) { const m = new T.Mesh(new T.PlaneGeometry(x1 - x0, z1 - z0), mat); m.rotation.x = -Math.PI / 2; m.position.set((x0 + x1) / 2, y, (z0 + z1) / 2); scene.add(m); return m; }
+  // Asphalt: 8 m tile with aggregate, oil stains, patch repairs and cracks
+  const asphaltTex = canvasTex(1024, 1024, (g, W2, H2) => {
+    seed = 3131;
+    g.fillStyle = '#3a3a3e'; g.fillRect(0, 0, W2, H2);
+    for (let i = 0; i < 6; i++) { g.fillStyle = `rgba(${rnd() < 0.5 ? '30,30,34' : '70,70,74'},${rr(0.25, 0.45)})`; const pw = rr(120, 380), ph = rr(90, 260); g.fillRect(rr(0, W2 - pw), rr(0, H2 - ph), pw, ph); }
+    for (let i = 0; i < 70000; i++) { const v = rnd() < 0.5 ? rr(20, 45) : rr(70, 115); g.fillStyle = `rgba(${v},${v},${v + 3},${rr(0.25, 0.8)})`; g.fillRect(rnd() * W2, rnd() * H2, rr(1, 2.6), rr(1, 2.6)); }
+    for (let i = 0; i < 14; i++) { const x = rnd() * W2, y = rnd() * H2, r = rr(20, 90); const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(10,10,12,.35)'); gr.addColorStop(1, 'rgba(10,10,12,0)'); g.fillStyle = gr; g.beginPath(); g.ellipse(x, y, r, r * rr(0.4, 0.9), rnd() * 3, 0, 7); g.fill(); }
+    g.strokeStyle = 'rgba(14,14,16,.7)'; g.lineWidth = 1.6;
+    for (let i = 0; i < 9; i++) { let x = rnd() * W2, y = rnd() * H2; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 18; k++) { x += rr(-22, 22); y += rr(-22, 22); g.lineTo(x, y); } g.stroke(); }
+  });
+  asphaltTex.wrapS = asphaltTex.wrapT = T.RepeatWrapping; asphaltTex.anisotropy = 16;
+  // Concrete sidewalk: 3 m tile of 1.5 m slabs with joints, wear and gum spots
+  const concreteTex = canvasTex(512, 512, (g, W2, H2) => {
+    seed = 5151;
+    g.fillStyle = '#9b968d'; g.fillRect(0, 0, W2, H2);
+    for (let sx = 0; sx < 2; sx++) for (let sy = 0; sy < 2; sy++) { g.fillStyle = `rgba(${rnd() < 0.5 ? '120,114,104' : '170,166,158'},${rr(0.15, 0.35)})`; g.fillRect(sx * 256 + 2, sy * 256 + 2, 252, 252); }
+    for (let i = 0; i < 26000; i++) { const v = rr(110, 185); g.fillStyle = `rgba(${v},${v - 4},${v - 10},${rr(0.15, 0.5)})`; g.fillRect(rnd() * W2, rnd() * H2, rr(1, 2), rr(1, 2)); }
+    for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(40,38,36,${rr(0.2, 0.45)})`; g.beginPath(); g.arc(rnd() * W2, rnd() * H2, rr(1.5, 4), 0, 7); g.fill(); }
+    g.fillStyle = 'rgba(60,56,52,.85)'; g.fillRect(0, 0, W2, 3); g.fillRect(0, 254, W2, 3); g.fillRect(0, 0, 3, H2); g.fillRect(254, 0, 3, H2);
+  });
+  concreteTex.wrapS = concreteTex.wrapT = T.RepeatWrapping; concreteTex.anisotropy = 16;
+  const asphalt = new T.MeshStandardMaterial({ map: asphaltTex, roughness: 0.93, metalness: 0 });
+  const walk = new T.MeshStandardMaterial({ map: concreteTex, roughness: 0.9, metalness: 0 });
+  function plane(x0, x1, z0, z1, y, mat, tile = 8) {
+    const geo = new T.PlaneGeometry(x1 - x0, z1 - z0), uv = geo.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (x1 - x0) / tile, uv.getY(i) * (z1 - z0) / tile);
+    const m = new T.Mesh(geo, mat); m.rotation.x = -Math.PI / 2; m.position.set((x0 + x1) / 2, y, (z0 + z1) / 2); scene.add(m); return m;
+  }
+  // Raised sidewalk with a granite curb on its road edge
+  const curbMat = new T.MeshStandardMaterial({ color: lin('#b8b3aa'), roughness: 0.8 });
+  function sidewalk(x0, x1, z0, z1, curbZ) {
+    plane(x0, x1, z0, z1, 0.16, walk, 3);
+    const side = new T.Mesh(new T.BoxGeometry(x1 - x0, 0.16, z1 - z0), new T.MeshStandardMaterial({ color: lin('#6f6b64'), roughness: 1 }));
+    side.position.set((x0 + x1) / 2, 0.08, (z0 + z1) / 2); scene.add(side);
+    const curb = new T.Mesh(new T.BoxGeometry(x1 - x0, 0.18, 0.24), curbMat); curb.position.set((x0 + x1) / 2, 0.09, curbZ); scene.add(curb);
+  }
   plane(-900, SHORE_A, -140, 260, 0, asphalt);
   plane(SHORE_B, 2200, -140, 260, 0, asphalt);
   plane(-900, 2200, -1400, -260, 0, asphalt);
-  plane(-900, SHORE_A, 24, 26, 0.05, walk); plane(-900, SHORE_A, 2.5, 4.5, 0.05, walk);
+  sidewalk(-900, SHORE_A, 22.6, 26, 22.6); sidewalk(-900, SHORE_A, 3.4, 6, 6);
   const water = new T.Mesh(new T.PlaneGeometry(5000, 5000), new T.MeshStandardMaterial({ color: lin('#0b1222'), roughness: 0.28, metalness: 0.5 }));
   water.rotation.x = -Math.PI / 2; water.position.set(700, -6, 0); scene.add(water); W.water = water;
   boxes([[SHORE_A - 2, -3, 60, 4, 6, 400], [SHORE_B + 2, -3, 60, 4, 6, 400], [(-500 + SHORE_A) / 2, -3, -138, SHORE_A + 500, 6, 4], [(SHORE_B + 1900) / 2, -3, -138, 1900 - SHORE_B, 6, 4], [700, -3, -262, 2400, 6, 4]], '#2b2826');
   // lane dashes and crosswalks
   const dashes = [];
-  for (let x = -880; x < SHORE_A - 10; x += 9) { dashes.push([x, 0.06, 14, 3, 0.02, 0.18]); }
-  for (let x = -840; x < SHORE_A - 20; x += 90) for (let k = 0; k < 8; k++) dashes.push([x, 0.06, 6 + k * 2.4, 3.5, 0.02, 1.1]);
-  boxes(dashes, '#8a8676', { rough: 1 });
+  // painted markings: double yellow centre line, white dashed lanes, zebra crosswalks with stop lines
+  const yellow = [], cross = [];
+  const xings = []; for (let x = -840; x < SHORE_A - 20; x += 90) xings.push(x);
+  const nearXing = (x) => xings.some((c) => Math.abs(x - c) < 6);
+  for (let x = -896; x < SHORE_A - 4; x += 2) if (!nearXing(x)) yellow.push([x, 0.025, 14.15, 2.02, 0.01, 0.12], [x, 0.025, 14.42, 2.02, 0.01, 0.12]);
+  for (let x = -892; x < SHORE_A - 10; x += 9) if (!nearXing(x)) dashes.push([x, 0.025, 10.6, 3, 0.01, 0.12], [x, 0.025, 18.2, 3, 0.01, 0.12]);
+  for (const x of xings) {
+    for (let z = 6.7; z < 22.2; z += 1.15) cross.push([x, 0.026, z, 3.2, 0.01, 0.55]);
+    cross.push([x - 3.4, 0.026, 10.3, 0.45, 0.01, 8.4], [x + 3.4, 0.026, 18.3, 0.45, 0.01, 8.4]);
+  }
+  boxes(yellow, '#d9a424', { rough: 0.7 });
+  boxes(dashes, '#d8d6cf', { rough: 0.7 });
+  boxes(cross, '#e4e2db', { rough: 0.7 });
+  // manhole covers
+  const mh = new T.MeshStandardMaterial({ color: lin('#2a2826'), roughness: 0.6, metalness: 0.6 });
+  for (let x = -870; x < SHORE_A - 20; x += rr(28, 46)) { const c = new T.Mesh(new T.CylinderGeometry(0.42, 0.42, 0.03, 20), mh); c.position.set(x, 0.015, pick([9, 12.3, 16.5, 19.6])); scene.add(c); }
   // river glints: city light on the water
   for (let i = 0; i < 90; i++) {
     const x = rr(SHORE_A + 10, SHORE_B - 10), z = pick([rr(-130, -20), rr(20, 250)]);
@@ -197,7 +243,7 @@
   row(SHORE_B + 14, 2000, -9, -1, 8, 20, MAT.brick, { street: true, tank: true });
   row(SHORE_B + 14, 2000, -42, -1, 10, 28, [...MAT.brick, ...MAT.stone], { street: true });
   row(SHORE_B + 14, 2000, 60, 1, 10, 30, [...MAT.brick, ...MAT.stone], { street: true, canyon: true });
-  plane(SHORE_B, 2200, 24, 26, 0.05, walk);
+  sidewalk(SHORE_B, 2200, 22.6, 26, 22.6);
   // Midtown across the water
   seed = 31;
   for (let i = 0; i < 160; i++) {
