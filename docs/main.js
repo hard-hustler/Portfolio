@@ -284,7 +284,7 @@
     if (img) {
       g.save(); g.beginPath(); g.arc(LX, LY, LR - 2, 0, 7); g.clip(); g.imageSmoothingQuality = 'high';
       const [sx, sy, sw, sh] = e.logoCrop || [0, 0, img.width, img.height];
-      const fill = e.logoCrop ? 0.78 : 1, s = (LR - 2) * 2 * fill, k2 = Math.max(s / sw, s / sh);
+      const fill = e.logoCrop ? 0.78 : 1, s = (LR - 2) * 2 * fill, k2 = e.logoFit === 'width' ? ((LR - 2) * 2 - 6) / sw : Math.max(s / sw, s / sh);
       g.drawImage(img, sx, sy, sw, sh, LX - sw * k2 / 2, LY - sh * k2 / 2, sw * k2, sh * k2);
       g.restore();
     } else if (e.letter) { g.fillStyle = e.color; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '800 46px Archivo, Arial'; g.fillText(e.letter, LX, LY + 3); }
@@ -576,7 +576,7 @@
   }
 
   // ---------- UI hooks ----------
-  const L = { title: $('title'), ds: $('dock-start'), de: $('dock-end'), pj: $('pj'), xp: $('xp'), sk: $('sk'), edx: $('edx'), aw: $('aw') };
+  const L = { cue: $('cue'), hud: document.querySelector('.hud'), title: $('title'), ds: $('dock-start'), de: $('dock-end'), pj: $('pj'), xp: $('xp'), sk: $('sk'), edx: $('edx'), aw: $('aw') };
   const show = (el, o) => { el.style.opacity = o.toFixed(3); el.style.visibility = o < 0.01 ? 'hidden' : 'visible'; };
   const plates = [...document.querySelectorAll('.plate')];
   const meterCells = [...document.querySelectorAll('#cars i')];
@@ -610,8 +610,11 @@
 
   function ui(st, time) {
     const { i, f, pres, x } = st; curPres = pres;
-    show(L.title, i === 0 ? 1 - smooth(0.05, 0.4, f) : 0);
-    show(L.ds, i === 0 ? 1 - smooth(0.45, 0.75, f) : 0);
+    const intro = i === 0 ? smooth(0.04, 0.16, f) : 1;
+    show(L.title, i === 0 ? intro * (1 - smooth(0.42, 0.62, f)) : 0);
+    show(L.ds, i === 0 ? intro * (1 - smooth(0.6, 0.82, f)) : 0);
+    show(L.cue, i === 0 ? 1 - smooth(0.01, 0.06, f) : 0);
+    show(L.hud, intro);
     show(L.de, pres[6]);
     // projects
     const pjo = smooth(0.4, 1, pres[1]); show(L.pj, pjo);
@@ -759,7 +762,7 @@
     W.updateTraffic(time);
     (W.towerLights || []).forEach((l) => (l.material.opacity = Math.sin(time * 3) > 0 ? 1 : 0.15));
     W.sky.position.copy(camera.position); W.stars.position.copy(camera.position);
-    const day = 1 - smooth(6.4, 8.5, sm); W.setDay(day, camera.position, 2.86 * smooth(4.9, 6.1, sm), time); W.updateShips(time); W.updateSteam(time, day);
+    const day = 1 - smooth(6.4, 8.5, sm); W.setDay(day, camera.position, 2.86 * smooth(4.9, 6.1, sm), time); W.updateShips(time); W.updateSteam(time, day); W.updateSky(time, day, camera.position);
     sideMats.forEach((sm2) => (sm2.emissiveIntensity = lerp(0.95, 0.45, day)));
     bloom.threshold = lerp(0.93, 0.99, day); bloom.strength = lerp(0.4, 0.22, day);
     ui(st, time);

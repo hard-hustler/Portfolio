@@ -402,7 +402,7 @@
 
   // Golden hour: a warm sky dome over the night one, a low sun at the end of the avenue
   {
-    const SUN_DIR = new T.Vector3(-1, 0.05, 0.022).normalize();
+    const SUN_DIR = new T.Vector3(-1, 0.062, -0.003).normalize(); // sets right at the end of the avenue
     const g = new T.SphereGeometry(2790, 64, 64), p = g.attributes.position, cols = [], v = new T.Vector3();
     const stops = [[-1.01, '#b07a55'], [-0.02, '#e8a878'], [0.02, '#ffd09a'], [0.1, '#f6bf92'], [0.28, '#a9b6d2'], [0.6, '#6d8fc6'], [1.01, '#4a72b2']];
     const glowC = lin('#fff1cc'), warm = lin('#ff9c58');
@@ -444,7 +444,7 @@
   const glit = new T.Mesh(glitG, new T.MeshBasicMaterial({ map: glitTex, transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false, color: new T.Color(0.8, 0.66, 0.52) }));
   const glitHolder = new T.Group(); glitHolder.add(glit); glit.position.x = 800; scene.add(glitHolder);
   const WATER_N = lin('#0b1222'), WATER_D = lin('#3b5670');
-  const sunDir = new T.Vector3(), BASE_DIR = new T.Vector3(-1, 0.05, 0.022).normalize();
+  const sunDir = new T.Vector3(), BASE_DIR = new T.Vector3(-1, 0.062, -0.003).normalize();
 
   W.setDay = (d, camPos, theta = 0, time = 0) => {
     sunDir.copy(BASE_DIR).applyAxisAngle(new T.Vector3(0, 1, 0), theta);
@@ -571,6 +571,65 @@
       const L = s.b - s.a, u = (((s.off + s.dir * s.sp * t) % L) + L) % L, v = s.a + u;
       if (s.axis === 'z') s.g.position.z = v; else s.g.position.x = v;
       s.g.position.y = -6 + Math.sin(t * 1.3 + s.off) * 0.08;
+    }
+  };
+
+
+  // Golden-hour clouds, lit from below by the low sun, and a few birds over the avenue
+  const cloudGroup = new T.Group(); scene.add(cloudGroup);
+  {
+    const cloudTex = (seedK) => canvasTex(512, 256, (g) => {
+      seed = 900 + seedK;
+      for (let i = 0; i < 46; i++) {
+        const x = rr(70, 442), y = rr(95, 175) - Math.sin(((x - 70) / 372) * Math.PI) * rr(10, 55), r = rr(26, 62);
+        const gr = g.createRadialGradient(x, y - r * 0.35, r * 0.15, x, y, r);
+        gr.addColorStop(0, 'rgba(255,236,214,.55)'); gr.addColorStop(0.55, 'rgba(255,190,150,.32)'); gr.addColorStop(1, 'rgba(240,150,120,0)');
+        g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+      }
+      const under = g.createLinearGradient(0, 120, 0, 210); under.addColorStop(0, 'rgba(255,170,90,0)'); under.addColorStop(1, 'rgba(255,150,70,.28)');
+      g.globalCompositeOperation = 'source-atop'; g.fillStyle = under; g.fillRect(0, 0, 512, 256);
+    }, true);
+    const texs = [0, 1, 2, 3].map(cloudTex);
+    seed = 4242;
+    for (let i = 0; i < 16; i++) {
+      const az = rr(-0.55, 0.55) + Math.PI, el = rr(0.035, 0.17), dist = rr(1700, 2300);
+      const sp = new T.Sprite(new T.SpriteMaterial({ map: texs[i % 4], transparent: true, depthWrite: false, fog: false, opacity: 0.9 }));
+      const wv = rr(380, 820); sp.scale.set(wv, wv * rr(0.32, 0.45), 1);
+      sp.userData.dir = new T.Vector3(Math.cos(az) * Math.cos(el), Math.sin(el), Math.sin(az) * Math.cos(el)).multiplyScalar(dist);
+      sp.userData.base = rr(0.65, 0.95); sp.userData.drift = rr(-0.004, 0.004);
+      sp.renderOrder = -1; cloudGroup.add(sp);
+    }
+  }
+  const birds = [];
+  {
+    const birdTex = (up) => canvasTex(64, 32, (g) => {
+      g.strokeStyle = '#1d1512'; g.lineWidth = 3.2; g.lineCap = 'round'; g.beginPath();
+      if (up) { g.moveTo(4, 8); g.quadraticCurveTo(18, 6, 32, 20); g.quadraticCurveTo(46, 6, 60, 8); }
+      else { g.moveTo(6, 24); g.quadraticCurveTo(18, 14, 32, 18); g.quadraticCurveTo(46, 14, 58, 24); }
+      g.stroke();
+    }, true);
+    const up = birdTex(true), down = birdTex(false);
+    seed = 777;
+    for (let i = 0; i < 9; i++) {
+      const sp = new T.Sprite(new T.SpriteMaterial({ map: up, transparent: true, depthWrite: false, fog: false }));
+      const s = rr(2.2, 3.4); sp.scale.set(s, s / 2, 1); scene.add(sp);
+      birds.push({ sp, up, down, ox: -i * rr(4, 7), oy: (i % 2 ? 1 : -1) * Math.floor((i + 1) / 2) * 2.4 + rr(-0.6, 0.6), oz: Math.floor((i + 1) / 2) * 3.2, ph: rr(0, 6) });
+    }
+  }
+  W.updateSky = (t, d, camPos) => {
+    cloudGroup.visible = d > 0.02;
+    if (cloudGroup.visible) for (const c of cloudGroup.children) {
+      c.position.copy(camPos).add(c.userData.dir); c.position.x += Math.sin(t * c.userData.drift) * 40;
+      c.material.opacity = d * c.userData.base;
+    }
+    for (const b of birds) {
+      b.sp.visible = d > 0.3;
+      if (!b.sp.visible) continue;
+      const lead = ((t * 5.5) % 260) - 130;
+      b.sp.position.set(30 - lead * 0.25 + b.ox, 44 + b.oy + Math.sin(t * 0.8 + b.ph) * 0.6, 14 + lead + b.oz);
+      const flap = Math.sin(t * 7 + b.ph) > 0;
+      if ((b.sp.material.map === b.up) !== flap) { b.sp.material.map = flap ? b.up : b.down; b.sp.material.needsUpdate = true; }
+      b.sp.material.opacity = Math.min(1, (d - 0.3) * 3);
     }
   };
 

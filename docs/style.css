@@ -191,3 +191,9 @@ html,body{margin:0;background:#07080d;color:var(--dim);font-family:"Helvetica Ne
 .dock{transform:scale(var(--tks,1));transform-origin:left bottom}
 @media (min-width:900px) and (min-height:720px){.dock{--tks:1.12}}
 @media (min-width:1300px) and (min-height:860px){.dock{--tks:1.18}}
+
+/* Opening: the scene alone, with a quiet scroll hint */
+.cue{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:6;margin:0;font:600 11px var(--mono);letter-spacing:.42em;text-transform:uppercase;color:#fff4e0;text-shadow:0 1px 8px rgba(0,0,0,.6);pointer-events:none;animation:cue 2.2s ease-in-out infinite}
+.cue::after{content:"";display:block;width:1px;height:26px;margin:10px auto 0;background:linear-gradient(#fff4e0,transparent)}
+.title{top:13vh}
+@media (prefers-reduced-motion:reduce){.cue{animation:none}}
