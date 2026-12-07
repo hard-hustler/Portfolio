@@ -611,8 +611,8 @@
   function ui(st, time) {
     const { i, f, pres, x } = st; curPres = pres;
     const intro = i === 0 ? smooth(0.04, 0.16, f) : 1;
-    show(L.title, i === 0 ? intro * (1 - smooth(0.42, 0.62, f)) : 0);
-    show(L.ds, i === 0 ? intro * (1 - smooth(0.6, 0.82, f)) : 0);
+    show(L.title, i === 0 ? 1 - smooth(0.45, 0.68, f) : 0);
+    show(L.ds, i === 0 ? smooth(0.14, 0.3, f) * (1 - smooth(0.66, 0.86, f)) : 0);
     show(L.cue, i === 0 ? 1 - smooth(0.01, 0.06, f) : 0);
     show(L.hud, intro);
     show(L.de, pres[6]);
