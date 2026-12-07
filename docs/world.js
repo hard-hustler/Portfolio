@@ -197,8 +197,28 @@
   plane(SHORE_B, 2200, -140, 260, 0, asphalt);
   plane(-900, 2200, -1400, -260, 0, asphalt);
   sidewalk(-900, SHORE_A, 22.6, 26, 22.6); sidewalk(-900, SHORE_A, 3.4, 6, 6);
-  const water = new T.Mesh(new T.PlaneGeometry(5000, 5000), new T.MeshStandardMaterial({ color: lin('#0b1222'), roughness: 0.28, metalness: 0.5 }));
-  water.rotation.x = -Math.PI / 2; water.position.set(700, -6, 0); scene.add(water); W.water = water;
+  // Flat fallback under everything, then reflective water on top (buildings, windows and the sky
+  // mirror in it, broken up by small waves). The wave normal map is generated here, tileable.
+  const waterBase = new T.Mesh(new T.PlaneGeometry(5000, 5000), new T.MeshStandardMaterial({ color: lin('#0b1222'), roughness: 0.3, metalness: 0.5 }));
+  waterBase.rotation.x = -Math.PI / 2; waterBase.position.set(700, -6.05, 0); scene.add(waterBase);
+  const waveTex = (() => {
+    const N = 256, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), img = g.createImageData(N, N);
+    seed = 6060; const waves = Array.from({ length: 14 }, () => ({ kx: Math.round(rr(-9, 9)), ky: Math.round(rr(1, 12)), a: rr(0.4, 1), p: rr(0, 6.283) }));
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      let dx = 0, dy = 0;
+      for (const wv of waves) { const ph = 6.283 * (wv.kx * x + wv.ky * y) / N + wv.p, cs = Math.cos(ph) * wv.a; dx += cs * wv.kx; dy += cs * wv.ky; }
+      const nx = -dx * 0.03, ny = -dy * 0.03, nz = 1, l = Math.hypot(nx, ny, nz), i = (y * N + x) * 4;
+      img.data[i] = (nx / l * 0.5 + 0.5) * 255; img.data[i + 1] = (ny / l * 0.5 + 0.5) * 255; img.data[i + 2] = (nz / l * 0.5 + 0.5) * 255; img.data[i + 3] = 255;
+    }
+    g.putImageData(img, 0, 0); const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; return t;
+  })();
+  const water = new T.Water(new T.PlaneGeometry(5000, 5000), {
+    textureWidth: 512, textureHeight: 512, waterNormals: waveTex, sunDirection: new T.Vector3(0.7, 0.2, 0.3).normalize(),
+    sunColor: 0xffc49a, waterColor: 0x0d1b2c, distortionScale: 1.7, fog: true, alpha: 1,
+  });
+  water.rotation.x = -Math.PI / 2; water.position.set(700, -6, 0); water.material.uniforms.size.value = 2.6; scene.add(water); W.water = water;
+  // refresh the reflection every other frame: half the cost, no visible difference
+  { const draw = water.onBeforeRender; let k = 0; water.onBeforeRender = function (...a) { if ((k++ & 1) === 0) draw.apply(this, a); }; }
   boxes([[SHORE_A - 2, -3, 60, 4, 6, 400], [SHORE_B + 2, -3, 60, 4, 6, 400], [(-500 + SHORE_A) / 2, -3, -138, SHORE_A + 500, 6, 4], [(SHORE_B + 1900) / 2, -3, -138, 1900 - SHORE_B, 6, 4], [700, -3, -262, 2400, 6, 4]], '#2b2826');
   // lane dashes and crosswalks
   const dashes = [];
@@ -217,12 +237,7 @@
   boxes(cross, '#e4e2db', { rough: 0.7 });
   // manhole covers
   const mh = new T.MeshStandardMaterial({ color: lin('#2a2826'), roughness: 0.6, metalness: 0.6 });
-  // river glints: city light on the water
-  for (let i = 0; i < 90; i++) {
-    const x = rr(SHORE_A + 10, SHORE_B - 10), z = pick([rr(-130, -20), rr(20, 250)]);
-    const s = new T.Mesh(new T.PlaneGeometry(rr(0.3, 0.8), rr(4, 14)), new T.MeshBasicMaterial({ color: lin(pick(WARM)).multiplyScalar(0.5), transparent: true, opacity: 0.6, blending: T.AdditiveBlending, depthWrite: false }));
-    s.rotation.x = -Math.PI / 2; s.position.set(x, -5.95, z); scene.add(s);
-  }
+
 
   // Manhattan avenue
   seed = 11;
@@ -487,7 +502,7 @@
   const glitG = new T.PlaneGeometry(1500, 70); glitG.rotateX(-Math.PI / 2);
   const glit = new T.Mesh(glitG, new T.MeshBasicMaterial({ map: glitTex, transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false, color: new T.Color(0.8, 0.66, 0.52) }));
   const glitHolder = new T.Group(); glitHolder.add(glit); glit.position.x = 800; scene.add(glitHolder);
-  const WATER_N = lin('#0b1222'), WATER_D = lin('#3b5670');
+  const WATER_N = lin('#081420'), WATER_D = lin('#2b3d58');
   const sunDir = new T.Vector3(), BASE_DIR = new T.Vector3(-1, 0.062, -0.003).normalize();
 
   W.setDay = (d, camPos, theta = 0, time = 0) => {
@@ -496,12 +511,18 @@
     W.skyDay.rotation.y = theta;
     W.sun.userData.dir.copy(sunDir).multiplyScalar(2600);
     sunLight.position.copy(sunDir).multiplyScalar(500);
-    W.water.material.color.copy(WATER_N).lerp(WATER_D, d);
+    const wu = W.water.material.uniforms;
+    wu.time.value = time * 0.6;
+    wu.waterColor.value.copy(WATER_N).lerp(WATER_D, d);
+    wu.sunDirection.value.copy(sunDir).setY(Math.max(0.08, sunDir.y)).normalize();
+    wu.sunColor.value.setRGB(1.0, 0.72, 0.5).multiplyScalar(0.25 + 0.75 * d);
+    // only render the reflection when the river can be seen
+    W.water.visible = (camPos.x > 360 && camPos.x < 1060) || camPos.y > 24;
     glitHolder.visible = d > 0.02;
     if (glitHolder.visible) {
       glitHolder.position.set(camPos.x, -5.85, camPos.z);
       glitHolder.rotation.y = Math.atan2(-sunDir.z, sunDir.x);
-      glit.material.opacity = d * 0.7;
+      glit.material.opacity = d * 0.35;
       glitTex.offset.x = (time * 0.012) % 1;
     }
     const n = 1 - d;
@@ -676,6 +697,50 @@
       if ((b.sp.material.map === b.up) !== flap) { b.sp.material.map = flap ? b.up : b.down; b.sp.material.needsUpdate = true; }
       b.sp.material.opacity = Math.min(1, (d - 0.3) * 3);
     }
+  };
+
+
+  // Hot-air balloons drifting over the river, and a plane crossing high with blinking lights
+  const balloons = [];
+  {
+    const profile = [[0.01, 0], [1.6, 0.4], [2.8, 2.0], [5.2, 6.2], [7.2, 11], [7.9, 15], [7.3, 19], [5.4, 22.3], [2.6, 24], [0.01, 24.4]].map(([r, y]) => new T.Vector2(r, y));
+    const envGeo = new T.LatheGeometry(profile, 36);
+    const PALS = [['#e8473b', '#f5c242', '#2f6fd0'], ['#7b4bd1', '#f08acb', '#ffffff'], ['#1f9e89', '#f3d35b', '#ef6a3a'], ['#d13b6a', '#2a2f6e', '#f2b233']];
+    const basketMat = new T.MeshStandardMaterial({ color: lin('#6b4a2e'), roughness: 0.9 });
+    const ropeMat = new T.LineBasicMaterial({ color: lin('#2a2420') });
+    [[985, 104, 70, 1.5], [826, 140, 420, 1.45], [1180, 92, 160, 1.35], [1380, 150, 240, 1.6]].forEach(([x, y, z, s], i) => {
+      const pal = PALS[i % PALS.length];
+      const tex = canvasTex(512, 256, (g) => {
+        for (let k = 0; k < 16; k++) { g.fillStyle = pal[k % pal.length]; g.fillRect(k * 32, 0, 32, 256); }
+        g.fillStyle = 'rgba(255,255,255,.85)'; g.fillRect(0, 150, 512, 14); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(0, 230, 512, 26);
+        for (let k = 0; k < 16; k++) { g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(k * 32, 0, 2, 256); }
+      });
+      const mat = new T.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0.1, roughness: 0.7, side: T.DoubleSide });
+      const g = new T.Group(); g.position.set(x, y, z); g.scale.setScalar(s); scene.add(g);
+      const env = new T.Mesh(envGeo, mat); g.add(env);
+      const basket = new T.Mesh(new T.BoxGeometry(1.5, 1.1, 1.5), basketMat); basket.position.y = -4.2; g.add(basket);
+      const pts = []; for (const [bx, bz] of [[0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]]) pts.push(new T.Vector3(bx, -3.7, bz), new T.Vector3(bx * 1.8, 0.2, bz * 1.8));
+      g.add(new T.LineSegments(new T.BufferGeometry().setFromPoints(pts), ropeMat));
+      const flame = new T.Sprite(new T.SpriteMaterial({ map: GLOW, color: lin('#ffa040').multiplyScalar(2.2), blending: T.AdditiveBlending, transparent: true, depthWrite: false }));
+      flame.position.y = -1.8; flame.scale.set(3, 4, 1); g.add(flame);
+      balloons.push({ g, mat, flame, x, y, z, ph: i * 1.7 });
+    });
+  }
+  const jet = new T.Group(); scene.add(jet);
+  const navR = glow('#ff3020', 2.5, 4, -3, 0, 0, jet), navG = glow('#30ff60', 2.5, 4, 3, 0, 0, jet), strobe = glow('#ffffff', 4, 7, 0, 0.3, 0, jet);
+  W.updateBalloons = (t, d) => {
+    const n = 1 - d;
+    for (const b of balloons) {
+      b.g.position.set(b.x + Math.sin(t * 0.04 + b.ph) * 22, b.y + Math.sin(t * 0.35 + b.ph) * 1.6, b.z + Math.cos(t * 0.03 + b.ph) * 14);
+      b.g.rotation.y = t * 0.02 + b.ph;
+      const fl = 0.6 + 0.4 * Math.abs(Math.sin(t * 6.3 + b.ph * 3)) * (Math.sin(t * 0.9 + b.ph) > -0.2 ? 1 : 0.25);
+      b.mat.emissiveIntensity = 0.06 + n * 0.32 * fl;
+      b.flame.material.opacity = 0.35 + 0.65 * fl;
+    }
+    const u = ((t * 0.018) % 1);
+    jet.position.set(150 + u * 1500, 330 + u * 40, 700 - u * 300);
+    navR.material.opacity = navG.material.opacity = 0.9;
+    strobe.material.opacity = (t % 1.4) < 0.08 ? 1 : 0;
   };
 
   W.updateTraffic = (t) => {

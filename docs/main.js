@@ -769,7 +769,7 @@
     W.updateTraffic(time);
     (W.towerLights || []).forEach((l) => (l.material.opacity = Math.sin(time * 3) > 0 ? 1 : 0.15));
     W.sky.position.copy(camera.position); W.stars.position.copy(camera.position);
-    const day = 1 - smooth(6.4, 8.5, sm); W.setDay(day, camera.position, 2.86 * smooth(4.9, 6.1, sm), time); W.updateShips(time); W.updateSteam(time, day); W.updateSky(time, day, camera.position);
+    const day = 1 - smooth(6.4, 8.5, sm); W.setDay(day, camera.position, 2.86 * smooth(4.9, 6.1, sm), time); W.updateShips(time); W.updateSteam(time, day); W.updateSky(time, day, camera.position); W.updateBalloons(time, day);
     sideMats.forEach((sm2) => (sm2.emissiveIntensity = lerp(0.95, 0.45, day)));
     bloom.threshold = lerp(0.93, 0.99, day); bloom.strength = lerp(0.4, 0.22, day);
     ui(st, time);
