@@ -77,13 +77,22 @@
     const sg = new T.BufferGeometry(); sg.setAttribute('position', new T.Float32BufferAttribute(sp, 3));
     const stars = new T.Points(sg, new T.PointsMaterial({ color: 0xbfc8ff, size: 2.2, sizeAttenuation: false, fog: false, transparent: true, opacity: 0.7 }));
     scene.add(stars); W.stars = stars;
+    // A waxing crescent: the moon that hangs on the sunset side of the sky, lit on the side facing
+    // the sun (lower left in the opening view), with a faint earthshine on the dark part.
     const moonTex = canvasTex(256, 256, (g2) => {
-      const r = g2.createRadialGradient(128, 128, 0, 128, 128, 128);
-      r.addColorStop(0, 'rgba(255,248,230,1)'); r.addColorStop(0.2, 'rgba(255,244,220,1)'); r.addColorStop(0.23, 'rgba(255,230,200,.35)'); r.addColorStop(0.5, 'rgba(220,200,255,.08)'); r.addColorStop(1, 'rgba(0,0,0,0)');
-      g2.fillStyle = r; g2.fillRect(0, 0, 256, 256);
+      const halo = g2.createRadialGradient(128, 128, 0, 128, 128, 128);
+      halo.addColorStop(0, 'rgba(255,244,222,.32)'); halo.addColorStop(0.3, 'rgba(255,236,210,.12)'); halo.addColorStop(1, 'rgba(0,0,0,0)');
+      g2.fillStyle = halo; g2.fillRect(0, 0, 256, 256);
+      g2.fillStyle = 'rgba(200,210,235,.10)'; g2.beginPath(); g2.arc(128, 128, 30, 0, 7); g2.fill();
+      const c = document.createElement('canvas'); c.width = c.height = 256; const m = c.getContext('2d');
+      const lit = m.createRadialGradient(118, 138, 4, 128, 128, 30); lit.addColorStop(0, '#fffaf0'); lit.addColorStop(1, '#f4ead2');
+      m.fillStyle = lit; m.beginPath(); m.arc(128, 128, 30, 0, 7); m.fill();
+      m.globalCompositeOperation = 'destination-out'; m.beginPath(); m.arc(141, 117, 29, 0, 7); m.fill();
+      g2.drawImage(c, 0, 0);
     });
-    const moon = new T.Sprite(new T.SpriteMaterial({ map: moonTex, fog: false, depthWrite: false, transparent: true, blending: T.AdditiveBlending, color: new T.Color(1.3, 1.25, 1.2) }));
-    moon.scale.set(230, 230, 1); moon.position.set(800, 520, 1500); moon.renderOrder = -1; scene.add(moon); W.moon = moon;
+    const moon = new T.Sprite(new T.SpriteMaterial({ map: moonTex, fog: false, depthWrite: false, transparent: true, blending: T.AdditiveBlending, color: new T.Color(1.25, 1.2, 1.15) }));
+    // drawn after both sky domes (renderOrder -2 and -1) and before the clouds, always in that order
+    moon.scale.set(230, 230, 1); moon.position.set(800, 520, 1500); moon.renderOrder = -0.97; scene.add(moon); W.moon = moon;
   }
 
   // Lights
