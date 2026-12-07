@@ -450,8 +450,8 @@
   {
     const SUN_DIR = new T.Vector3(-1, 0.062, -0.003).normalize(); // sets right at the end of the avenue
     const g = new T.SphereGeometry(2790, 64, 64), p = g.attributes.position, cols = [], v = new T.Vector3();
-    const stops = [[-1.01, '#b07a55'], [-0.02, '#e8a878'], [0.02, '#ffd09a'], [0.1, '#f6bf92'], [0.28, '#a9b6d2'], [0.6, '#6d8fc6'], [1.01, '#4a72b2']];
-    const glowC = lin('#fff1cc'), warm = lin('#ff9c58');
+    const stops = [[-1.01, '#a8604a'], [-0.02, '#f0905e'], [0.02, '#ffb070'], [0.07, '#ff9a72'], [0.15, '#f58a8e'], [0.27, '#d47ea6'], [0.42, '#9b78b6'], [0.65, '#5f6cab'], [1.01, '#3b4f94']];
+    const glowC = lin('#fff0c8'), warm = lin('#ff7a45');
     for (let i = 0; i < p.count; i++) {
       v.set(p.getX(i), p.getY(i), p.getZ(i)).normalize(); const y = v.y; let c = lin(stops[0][1]);
       for (let k = 0; k < stops.length - 1; k++) if (y >= stops[k][0] && y <= stops[k + 1][0]) { const t = (y - stops[k][0]) / (stops[k + 1][0] - stops[k][0]); c = lin(stops[k][1]).lerp(lin(stops[k + 1][1]), t); }
@@ -471,8 +471,8 @@
     const sun = new T.Sprite(new T.SpriteMaterial({ map: sunTex, fog: false, depthWrite: false, transparent: true, blending: T.AdditiveBlending, color: new T.Color(1.0, 0.92, 0.84) }));
     sun.scale.set(420, 420, 1); sun.userData.dir = SUN_DIR.clone().multiplyScalar(2600); scene.add(sun); W.sun = sun;
   }
-  const FOG_N = FOG.clone(), FOG_D = lin('#d59a72');
-  const HEMI = { n: [lin('#6c6aa8'), lin('#2a1d16'), 0.55], d: [lin('#ffe2c0'), lin('#6e4a34'), 1.05] };
+  const FOG_N = FOG.clone(), FOG_D = lin('#e08f7e');
+  const HEMI = { n: [lin('#6c6aa8'), lin('#2a1d16'), 0.55], d: [lin('#ffd4c0'), lin('#6e4038'), 1.05] };
   const facades = [...MAT.brick, ...MAT.stone, ...MAT.tower];
   const L = (a, b, t) => a + (b - a) * t;
   // Sun glitter: a shimmering path on the water from under the sun toward the viewer
@@ -629,10 +629,10 @@
       for (let i = 0; i < 46; i++) {
         const x = rr(70, 442), y = rr(95, 175) - Math.sin(((x - 70) / 372) * Math.PI) * rr(10, 55), r = rr(26, 62);
         const gr = g.createRadialGradient(x, y - r * 0.35, r * 0.15, x, y, r);
-        gr.addColorStop(0, 'rgba(255,236,214,.55)'); gr.addColorStop(0.55, 'rgba(255,190,150,.32)'); gr.addColorStop(1, 'rgba(240,150,120,0)');
+        gr.addColorStop(0, 'rgba(255,214,206,.6)'); gr.addColorStop(0.55, 'rgba(250,150,160,.36)'); gr.addColorStop(1, 'rgba(230,110,130,0)');
         g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
       }
-      const under = g.createLinearGradient(0, 120, 0, 210); under.addColorStop(0, 'rgba(255,170,90,0)'); under.addColorStop(1, 'rgba(255,150,70,.28)');
+      const under = g.createLinearGradient(0, 120, 0, 210); under.addColorStop(0, 'rgba(255,170,90,0)'); under.addColorStop(1, 'rgba(255,130,60,.4)');
       g.globalCompositeOperation = 'source-atop'; g.fillStyle = under; g.fillRect(0, 0, 512, 256);
     }, true);
     const texs = [0, 1, 2, 3].map(cloudTex);

@@ -551,7 +551,7 @@
       const chase = { p: V(x - 26, 13.5, 19), t: V(x + 30, 12.8, 2), fov: 52 };
       const reveal = { p: V(596 + clamp((f - 0.2) / 0.1) * 28, 34, -168), t: V(742, 24, 0), fov: 50 };
       const n = LANX.length, u = lanU(f) * (n - 1), k = Math.min(n - 2, Math.floor(u)), e = smooth(0.2, 0.8, u - k), lx = lerp(LANX[k], LANX[k + 1], e);
-      const out = Math.sin(e * Math.PI);
+      const out = 0; // steady walk from lantern to lantern (no pull-out between them)
       const near = { p: V(lx - 4.3, 15.2, 21.0), t: V(lx, 15.3, 13.9) }, wide = { p: V(lx + 10, 26, 58), t: V(lx + 70, 14, -8) };
       const walk = { p: near.p.lerp(wide.p, out), t: near.t.lerp(wide.t, out), fov: lerp(52, 56, out) };
       const mix = (A, B, w2, lift) => ({ p: A.p.clone().lerp(B.p, w2).add(V(0, Math.sin(w2 * Math.PI) * lift, 0)), t: A.t.clone().lerp(B.t, w2), fov: lerp(A.fov, B.fov, w2) });
