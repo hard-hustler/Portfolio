@@ -18,7 +18,7 @@
   if (renderer.capabilities.isWebGL2 && T.WebGLMultisampleRenderTarget) { rt = new T.WebGLMultisampleRenderTarget(innerWidth, innerHeight, { format: T.RGBAFormat }); rt.samples = 4; }
   const composer = new T.EffectComposer(renderer, rt);
   composer.addPass(new T.RenderPass(scene, camera));
-  const bloom = new T.UnrealBloomPass(new T.Vector2(innerWidth, innerHeight), 0.62, 0.45, 0.88);
+  const bloom = new T.UnrealBloomPass(new T.Vector2(innerWidth, innerHeight), 0.4, 0.4, 0.93);
   composer.addPass(bloom);
   composer.addPass(new T.ShaderPass(T.GammaCorrectionShader));
   function resize() {
@@ -278,7 +278,13 @@
     g.fillStyle = e.color; g.fillRect(0, 0, w, 50);
     g.fillStyle = '#fff'; g.font = '700 22px Inconsolata, monospace'; g.textAlign = 'left'; g.textBaseline = 'middle';
     g.fillText('NIGHT LINE', PAD, 26); g.textAlign = 'right'; g.fillText(`${k + 1} OF ${EXPERIENCE.length}`, w - PAD, 26);
-    // header: logo, big company name, dates
+    // header: logo, big company name, dates (a wide wordmark replaces the circle and name)
+    if (e.wide) {
+      g.fillStyle = '#fff'; g.fillRect(PAD, 62, w - 2 * PAD, 108); g.strokeStyle = e.color; g.lineWidth = 3; g.strokeRect(PAD, 62, w - 2 * PAD, 108);
+      if (img) { const dh = 100, dw = dh * img.width / img.height, k2 = Math.min(1, (w - 2 * PAD - 20) / dw); g.imageSmoothingQuality = 'high'; g.drawImage(img, w / 2 - dw * k2 / 2, 116 - dh * k2 / 2, dw * k2, dh * k2); }
+      g.textAlign = 'right'; g.textBaseline = 'alphabetic'; g.fillStyle = e.color; g.font = '700 22px Inconsolata, monospace'; g.fillText(e.when.toUpperCase(), w - PAD, 206);
+      g.textAlign = 'left'; g.fillStyle = '#3a2c1e'; fit(g, e.role, 800, 28, 270); g.fillText(e.role, PAD, 206);
+    } else {
     g.fillStyle = '#fff'; g.beginPath(); g.arc(PAD + 44, 112, 44, 0, 7); g.fill(); g.strokeStyle = e.color; g.lineWidth = 5; g.stroke();
     if (img) { const s = 66, a = img.width / img.height; const iw = a > 1 ? s : s * a, ih = a > 1 ? s / a : s; g.drawImage(img, PAD + 44 - iw / 2, 112 - ih / 2, iw, ih); }
     else if (e.letter) { g.fillStyle = e.color; g.textAlign = 'center'; g.font = '800 46px Archivo, Arial'; g.fillText(e.letter, PAD + 44, 115); }
@@ -286,6 +292,7 @@
     g.fillStyle = '#1a1410'; fit(g, e.org, 900, 60, w - 138 - PAD); g.fillText(e.org, 130, 118);
     g.fillStyle = e.color; g.font = '700 22px Inconsolata, monospace'; g.fillText(e.when.toUpperCase(), 132, 150);
     g.fillStyle = '#3a2c1e'; fit(g, e.role, 800, 32, w - 2 * PAD); g.fillText(e.role, PAD, 206);
+    }
     g.fillStyle = 'rgba(80,50,20,.28)'; g.fillRect(PAD, 224, w - 2 * PAD, 2);
     // stat band pinned to the bottom
     const SB = h - 112;
@@ -326,43 +333,69 @@
     return { x, g, face, side, sideBase, halo, col };
   });
 
-  // ---------- Skill constellations over the river ----------
+  // ---------- Skill constellations ----------
+  // Laid out in screen pixels on a plane ahead of the camera, so labels stay readable on any screen.
   const cons = new T.Group(); scene.add(cons);
-  const camMid = V3(959 - 28, 13, 7), C = V3(1450, 330, -640);
-  const D = C.clone().sub(camMid).normalize(), R = D.clone().cross(V3(0, 1, 0)).normalize(), U = R.clone().cross(D).normalize();
-  const origin = camMid.clone().add(D.clone().multiplyScalar(650));
-  const at = (u, v) => origin.clone().add(R.clone().multiplyScalar(u)).add(U.clone().multiplyScalar(v));
-  function textSprite(txt, color, h, size, weight = 700) {
+  const CONS_Z = 650;
+  function textSprite(txt, color, weight = 700) {
     const c = document.createElement('canvas'); let g = c.getContext('2d');
-    g.font = `${weight} ${size}px Archivo, Arial`;
+    g.font = `${weight} 72px Archivo, Arial`;
     c.width = Math.ceil(g.measureText(txt).width + 48); c.height = 128; g = c.getContext('2d');
-    g.font = `${weight} ${size}px Archivo, Arial`; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.shadowColor = 'rgba(0,0,0,.9)'; g.shadowBlur = 10; g.fillStyle = color; g.fillText(txt, c.width / 2, 64);
-    const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding;
-    const sp = new T.Sprite(new T.SpriteMaterial({ map: t, transparent: true, depthWrite: false, depthTest: true, fog: false }));
-    sp.scale.set(h * c.width / 128, h, 1); sp.renderOrder = 10; return sp;
+    g.font = `${weight} 72px Archivo, Arial`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.shadowColor = 'rgba(0,0,0,.95)'; g.shadowBlur = 12; g.fillStyle = color; g.fillText(txt, c.width / 2, 64);
+    const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; t.anisotropy = 8;
+    const sp = new T.Sprite(new T.SpriteMaterial({ map: t, transparent: true, depthWrite: false, depthTest: false, fog: false, toneMapped: false, color: new T.Color(0.92, 0.92, 0.92) }));
+    sp.renderOrder = 10; sp.userData.aspect = c.width / 128; return sp;
   }
-  const CENT = [[-350, 20], [0, 150], [350, 20]];
-  const SHAPE = [[0, 0], [1.1, 34], [2.0, 12], [3.2, 46], [4.0, 20], [5.1, -6], [6.0, 26], [7.1, 50], [8.0, 18], [9.1, 38]];
-  const groups = SKILLS.map((grp, gi) => {
-    const n = grp.items.length, [cu, cv] = CENT[gi], stars = [], pts = [];
-    grp.items.forEach((name, k) => {
-      const sh = SHAPE[k], prev = SHAPE[k - 1] || sh, next = SHAPE[k + 1] || sh, up = sh[1] >= (prev[1] + next[1]) / 2;
-      const u = cu + (sh[0] - (n - 1) / 2) * 33, v = cv + (sh[1] - 22) * (gi === 1 ? -1 : 1) * 1.15;
-      const p = at(u, v); pts.push(p);
-      const glowC = lin(grp.color).lerp(new T.Color(1, 1, 1), 0.45).multiplyScalar(1.8);
-      const star = new T.Sprite(new T.SpriteMaterial({ map: W.GLOW, color: glowC, blending: T.AdditiveBlending, transparent: true, depthWrite: false, depthTest: true, fog: false }));
-      star.scale.set(13, 13, 1); star.position.copy(p); star.renderOrder = 9; cons.add(star);
-      const lab = textSprite(name, '#f4f1ea', 22, 44, 700); lab.position.copy(at(u, v + ((gi === 1 ? !up : up) ? 17 : -17))); cons.add(lab);
-      stars.push({ star, lab });
+  const groups = SKILLS.map((grp) => {
+    const stars = grp.items.map((name) => {
+      const glowC = lin(grp.color).lerp(new T.Color(1, 1, 1), 0.4).multiplyScalar(1.25);
+      const star = new T.Sprite(new T.SpriteMaterial({ map: W.GLOW, color: glowC, blending: T.AdditiveBlending, transparent: true, depthWrite: false, depthTest: false, fog: false }));
+      star.renderOrder = 9; cons.add(star);
+      const lab = textSprite(name, '#ffffff', 700); cons.add(lab);
+      return { star, lab };
     });
-    const segs = []; for (let k = 0; k < n - 1; k++) segs.push(pts[k], pts[k + 1]);
-    const lg = new T.BufferGeometry().setFromPoints(segs);
-    const line = new T.LineSegments(lg, new T.LineBasicMaterial({ color: lin(grp.color).multiplyScalar(1.2), transparent: true, opacity: 0.85, blending: T.AdditiveBlending, depthTest: true, depthWrite: false, fog: false }));
-    line.renderOrder = 8; cons.add(line);
-    const title = textSprite(grp.group.toUpperCase(), grp.color, 37.5, 46, 800); title.position.copy(at(cu, cv + 92)); cons.add(title);
-    return { stars, line, title, n };
+    const lg = new T.BufferGeometry(); lg.setAttribute('position', new T.Float32BufferAttribute(new Float32Array(Math.max(0, grp.items.length - 1) * 6), 3));
+    const line = new T.LineSegments(lg, new T.LineBasicMaterial({ color: lin(grp.color), transparent: true, opacity: 0.8, blending: T.AdditiveBlending, depthTest: false, depthWrite: false, fog: false }));
+    line.renderOrder = 8; line.frustumCulled = false; cons.add(line);
+    const title = textSprite(grp.group.toUpperCase(), grp.color, 800); cons.add(title);
+    return { stars, line, title, n: grp.items.length };
   });
+  let consKey = '', consUnit = 1;
+  function layoutCons() {
+    const w = innerWidth, h = innerHeight, key = w + 'x' + h + ':' + camera.fov.toFixed(1);
+    if (key === consKey) return; consKey = key;
+    const unit = (2 * CONS_Z * Math.tan(camera.fov * Math.PI / 360)) / h; consUnit = unit;
+    const at = (px, py) => new T.Vector3((px - w / 2) * unit, (h / 2 - py) * unit, -CONS_Z);
+    const narrow = w < 820;
+    const labPx = narrow ? 13 : Math.max(16, Math.min(21, w / 72)), titlePx = narrow ? 15 : labPx * 1.3;
+    const size = (sp, px) => { const sh = px * (128 / 72) * unit; sp.scale.set(sh * sp.userData.aspect, sh, 1); };
+    let ny = Math.max(150, h * 0.19);
+    groups.forEach((g, gi) => {
+      const pts = [];
+      if (!narrow) {
+        const rowY = Math.max(178, h * 0.27) + gi * Math.max(138, h * 0.215), x0 = w * 0.08, x1 = w * 0.92, step = (x1 - x0) / Math.max(1, g.n - 1);
+        g.stars.forEach((s, k) => {
+          const up = k % 2 === 0, px = x0 + step * k, py = rowY + (up ? -12 : 12);
+          pts.push(at(px, py)); s.lab.position.copy(at(px, py + (up ? -(labPx + 8) : labPx + 8)));
+        });
+        g.title.position.copy(at(x0 - 16 + (titlePx * g.title.userData.aspect * (128 / 72)) / 2, rowY - 12 - labPx - titlePx - 8));
+      } else {
+        const cols = 3, step = w / cols;
+        g.title.position.copy(at(w / 2, ny)); ny += 30;
+        g.stars.forEach((s, k) => {
+          const px = step * (k % cols + 0.5), py = ny + Math.floor(k / cols) * 40;
+          pts.push(at(px, py)); s.lab.position.copy(at(px, py + 17));
+        });
+        ny += Math.ceil(g.n / cols) * 40 + 14;
+      }
+      g.stars.forEach((s, k) => { s.star.position.copy(pts[k]); size(s.lab, labPx); });
+      size(g.title, titlePx);
+      const arr = g.line.geometry.attributes.position.array;
+      for (let k = 0; k < g.n - 1; k++) { pts[k].toArray(arr, k * 6); pts[k + 1].toArray(arr, k * 6 + 3); }
+      g.line.geometry.attributes.position.needsUpdate = true;
+    });
+  }
   function V3(x, y, z) { return new T.Vector3(x, y, z); }
 
   // ---------- Billboard canyon for achievements (a Times Square-style stretch beside the El) ----------
@@ -461,7 +494,7 @@
     AWARDS.forEach((a, k) => {
       const col = Math.floor(k / 2), row = k % 2, x = X1 - 18 - col * 34;
       if (row === 0) W.AW_COLS.push(x);
-      board(awardBoard(a, k), 21, 13.1, x, row === 0 ? 27.6 : 14.0, ZF, Math.PI, 1.05);
+      board(awardBoard(a, k), 21, 13.1, x, row === 0 ? 27.6 : 14.0, ZF, Math.PI, 0.9);
     });
     // ads: above the ticker, in the gaps between award billboards, beside them, and on the near wall
     let ak = 0;
@@ -523,7 +556,7 @@
       const walk = { p: V(lx - 4.3, 15.2, 21.0), t: V(lx, 15.3, 13.9) }, w = smooth(0.05, 0.13, f);
       return { p: chase.p.lerp(walk.p, w), t: chase.t.lerp(walk.t, w), fov: 52 };
     },
-    (f, x) => ({ p: V(x - 28, 13, 7), t: V(x + 140, 95, -160), fov: 56 }),
+    (f, x) => ({ p: V(x - 28, 13, 7), t: V(x + 140, 128, -160), fov: 56 }),
     (f, x) => ({ p: V(HEAD_C + 26, 13.5 + f * 1.5, 13), t: V(HEAD_C - 120, 12, -4), fov: 54 }),
     (f) => { const C = W.AW_COLS, n = C.length, u = clamp(f * 1.4 - 0.05) * (n - 1), k = Math.min(n - 2, Math.floor(u)), cx = lerp(C[k], C[k + 1], smooth(0.2, 0.8, u - k)); return { p: V(cx, 15, -7.4), t: V(cx, 14, 38), fov: 62, hf: 54 }; },
     (f, x) => ({ p: V(x + 40 - f * 6, 30, 36), t: V(x - 32, 8, 0), fov: 50 }),
@@ -633,9 +666,9 @@
       const wu = i === 2 ? lanU(f) * (lanterns.length - 1) : i > 2 ? 99 : -1;
       const b = Math.max(clamp((x - l.x + 4) / 6), clamp((wu - k + 0.45) / 0.25));
       if (b > 0.5) act = k;
-      l.face.color.setScalar(lerp(0.3, 0.95, b));
-      l.side.color.copy(l.sideBase).multiplyScalar(lerp(0.25, 1.2, b));
-      l.halo.material.color.copy(l.col).multiplyScalar(lerp(0.0, 0.5, b));
+      l.face.color.setScalar(lerp(0.3, 0.76, b));
+      l.side.color.copy(l.sideBase).multiplyScalar(lerp(0.25, 0.8, b));
+      l.halo.material.color.copy(l.col).multiplyScalar(lerp(0.0, 0.22, b));
     });
     if (pres[2] > 0) {
       lans.forEach((el, k) => {
@@ -647,17 +680,18 @@
     }
     // skills: constellations draw themselves star by star
     show(L.sk, smooth(0.3, 1, pres[3]));
-    const cvis = pres[3];
+    const cvis = smooth(0.35, 1, pres[3]);
     cons.visible = cvis > 0.01;
     let lit = 0;
     if (cons.visible) {
+      layoutCons(); cons.position.copy(camera.position); cons.quaternion.copy(camera.quaternion);
       const ff = i === 3 ? f : i > 3 ? 1 : 0;
       groups.forEach((g, gi) => {
         const pg = clamp((ff - gi * 0.24) / 0.34) * g.n;
         g.stars.forEach((s, k) => {
           const o = clamp(pg - k); if (o > 0.5) lit++;
           const tw = 1 + 0.12 * Math.sin(time * 3 + k * 1.7 + gi);
-          s.star.material.opacity = o * cvis; s.star.scale.set(13 * tw * (0.6 + 0.4 * o), 13 * tw * (0.6 + 0.4 * o), 1);
+          s.star.material.opacity = o * cvis; const ss = 20 * consUnit * tw * (0.6 + 0.4 * o); s.star.scale.set(ss, ss, 1);
           s.lab.material.opacity = clamp(o * 1.5 - 0.5) * cvis;
         });
         g.line.geometry.setDrawRange(0, Math.max(0, Math.floor(pg) - 1) * 2 + (pg % 1 > 0.5 && pg < g.n ? 2 : 0));
@@ -727,13 +761,13 @@
     });
     if (so > 0.01 && now - lastArt > 80) { lastArt = now; screens.forEach((s) => { if (s.anim && Math.abs(st.x + s.rel - camX) < 14) genDraw(s, time); }); }
     W.camLight.position.set(camera.position.x, camera.position.y - 0.4, camera.position.z + 2.2);
-    W.camLight.intensity = 0.9 * st.pres[1];
+    W.camLight.intensity = 0.65 * st.pres[1];
     W.updateTraffic(time);
     (W.towerLights || []).forEach((l) => (l.material.opacity = Math.sin(time * 3) > 0 ? 1 : 0.15));
     W.sky.position.copy(camera.position); W.stars.position.copy(camera.position);
     const day = 1 - smooth(6.4, 8.5, sm); W.setDay(day, camera.position, 2.86 * smooth(4.9, 6.1, sm), time); W.updateShips(time); W.updateSteam(time, day);
     sideMats.forEach((sm2) => (sm2.emissiveIntensity = lerp(0.95, 0.45, day)));
-    bloom.threshold = lerp(0.88, 0.97, day); bloom.strength = lerp(0.62, 0.4, day);
+    bloom.threshold = lerp(0.93, 0.99, day); bloom.strength = lerp(0.4, 0.22, day);
     ui(st, time);
     composer.render();
     if (first) { first = false; $('loading').style.opacity = 0; setTimeout(() => $('loading').remove(), 700); }

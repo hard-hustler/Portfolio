@@ -107,7 +107,7 @@ window.EXPERIENCE = [
   { org: 'Accordion', role: 'Data Engineer II', when: 'May 2024 to Jun 2025', logo: 'logos/comsense_logo.png', color: '#0879bf',
     pts: ['Moved 20 Hadoop workflows to Databricks and Snowflake: 35% faster, 20% cheaper.', 'NLP risk models and Power BI dashboards sizing $1.2M+ in revenue leakage.'],
     stat: '35%', statLbl: 'faster TB-scale runs' },
-  { org: 'Merilytics', role: 'Technical Analyst Intern', when: 'Jan to Apr 2024', logo: 'logos/redhen_logo.png', color: '#ec5a3c',
+  { org: 'Merilytics', role: 'Technical Analyst Intern', when: 'Jan to Apr 2024', logo: 'logos/merilytics_wide.png', wide: true, color: '#ec5a3c',
     pts: ['Flask REST APIs for real-time analytics with 40% lower latency.', 'Power BI dashboards that raised reporting accuracy by 25%.'],
     stat: '40%', statLbl: 'lower API latency' },
   { org: 'Spartificial', role: 'Summer Research Intern', when: 'May to Aug 2023', logo: 'logos/muffito_logo.png', color: '#f2b233',

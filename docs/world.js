@@ -422,7 +422,7 @@
       r.addColorStop(0, 'rgba(255,250,232,1)'); r.addColorStop(0.16, 'rgba(255,236,190,1)'); r.addColorStop(0.2, 'rgba(255,190,120,.55)'); r.addColorStop(0.45, 'rgba(255,150,80,.16)'); r.addColorStop(1, 'rgba(255,120,60,0)');
       c.fillStyle = r; c.fillRect(0, 0, 256, 256);
     });
-    const sun = new T.Sprite(new T.SpriteMaterial({ map: sunTex, fog: false, depthWrite: false, transparent: true, blending: T.AdditiveBlending, color: new T.Color(1.4, 1.3, 1.2) }));
+    const sun = new T.Sprite(new T.SpriteMaterial({ map: sunTex, fog: false, depthWrite: false, transparent: true, blending: T.AdditiveBlending, color: new T.Color(1.0, 0.92, 0.84) }));
     sun.scale.set(420, 420, 1); sun.userData.dir = SUN_DIR.clone().multiplyScalar(2600); scene.add(sun); W.sun = sun;
   }
   const FOG_N = FOG.clone(), FOG_D = lin('#d59a72');
@@ -441,7 +441,7 @@
   });
   glitTex.wrapS = T.RepeatWrapping;
   const glitG = new T.PlaneGeometry(1500, 70); glitG.rotateX(-Math.PI / 2);
-  const glit = new T.Mesh(glitG, new T.MeshBasicMaterial({ map: glitTex, transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false, color: new T.Color(1.15, 0.95, 0.75) }));
+  const glit = new T.Mesh(glitG, new T.MeshBasicMaterial({ map: glitTex, transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false, color: new T.Color(0.8, 0.66, 0.52) }));
   const glitHolder = new T.Group(); glitHolder.add(glit); glit.position.x = 800; scene.add(glitHolder);
   const WATER_N = lin('#0b1222'), WATER_D = lin('#3b5670');
   const sunDir = new T.Vector3(), BASE_DIR = new T.Vector3(-1, 0.05, 0.022).normalize();
@@ -456,7 +456,7 @@
     if (glitHolder.visible) {
       glitHolder.position.set(camPos.x, -5.85, camPos.z);
       glitHolder.rotation.y = Math.atan2(-sunDir.z, sunDir.x);
-      glit.material.opacity = d * 0.95;
+      glit.material.opacity = d * 0.7;
       glitTex.offset.x = (time * 0.012) % 1;
     }
     const n = 1 - d;
@@ -467,7 +467,7 @@
     hemi.color.copy(HEMI.n[0]).lerp(HEMI.d[0], d); hemi.groundColor.copy(HEMI.n[1]).lerp(HEMI.d[1], d); hemi.intensity = L(0.55, 1.05, d);
     sunLight.intensity = 2.4 * d; moonLight.intensity = 0.35 * n;
     for (const m of facades) m.emissiveIntensity = L(1.05, 0.12, d);
-    for (const k in glowMats) glowMats[k].color.copy(glowMats[k].userData.base).multiplyScalar(L(1, 0.22, d));
+    for (const k in glowMats) glowMats[k].color.copy(glowMats[k].userData.base).multiplyScalar(L(0.6, 0.15, d));
   };
 
 
