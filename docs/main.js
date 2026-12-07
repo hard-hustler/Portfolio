@@ -10,7 +10,8 @@
   // Renderer and post
   const canvas = $('scene');
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+  const dpr = () => Math.min(window.devicePixelRatio || 1, 2);
+  renderer.setPixelRatio(dpr());
   renderer.setSize(innerWidth, innerHeight);
   const camera = new T.PerspectiveCamera(50, innerWidth / innerHeight, 0.3, 4200);
   let rt;
@@ -21,7 +22,10 @@
   composer.addPass(bloom);
   composer.addPass(new T.ShaderPass(T.GammaCorrectionShader));
   function resize() {
-    renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight);
+    // The composer was built around our own render target, so it must be told the pixel ratio
+    // or it renders at 1x and gets stretched on Retina screens. Bloom stays at CSS size (same look, cheaper).
+    renderer.setPixelRatio(dpr()); renderer.setSize(innerWidth, innerHeight);
+    composer.setPixelRatio(dpr()); composer.setSize(innerWidth, innerHeight); bloom.setSize(innerWidth, innerHeight);
     camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
     $('spacer').style.height = (TOTAL * innerHeight + innerHeight) + 'px';
   }
@@ -228,7 +232,7 @@
     },
   };
   function genDraw(s, t) {
-    const g = s.tex.ctx, w = 512, h = 276, p = s.p;
+    const g = s.tex.ctx, w = 512, h = 276, p = s.p; g.setTransform(2, 0, 0, 2, 0, 0);
     g.fillStyle = '#0a0f1a'; g.fillRect(0, 0, w, h);
     g.fillStyle = '#111827'; g.fillRect(0, 0, w, 30);
     ['#ff5f57', '#febc2e', '#28c840'].forEach((c, i) => { g.fillStyle = c; g.beginPath(); g.arc(16 + i * 16, 15, 5, 0, 7); g.fill(); });
@@ -241,17 +245,19 @@
   const ASPECT = W.WIN_W / W.WIN_H;
   screens.forEach((s) => {
     const p = s.p;
-    s.tex = canvasTex(512, 276, () => {}); s.mesh.material.map = s.tex; genDraw(s, 0);
+    s.tex = canvasTex(1024, 552, () => {}); s.mesh.material.map = s.tex; genDraw(s, 0);
     const url = p.kind === 'video' ? `https://i.ytimg.com/vi/${p.yt}/hqdefault.jpg` : p.kind === 'image' ? p.img : null;
     if (!url) { s.anim = true; return; }
-    loader.load(url, (tx) => {
+    const load = (src, onFail) => loader.load(src, (tx) => {
       tx.encoding = T.sRGBEncoding; tx.anisotropy = 8;
       const iw = tx.image.width, ih = tx.image.height;
-      if (p.kind === 'video') { s.rep = [1, 0.75 * (16 / 9) / ASPECT]; }
+      if (p.kind === 'video' && iw / ih < 1.5) { s.rep = [1, 0.75 * (16 / 9) / ASPECT]; }
       else { const a = iw / ih; s.rep = a > ASPECT ? [ASPECT / a, 1] : [1, a / ASPECT]; }
       tx.repeat.set(s.rep[0], s.rep[1]); tx.offset.set((1 - s.rep[0]) / 2, (1 - s.rep[1]) / 2);
       s.img = tx; s.mesh.material.map = tx; s.mesh.material.needsUpdate = true;
-    }, undefined, () => { s.anim = true; });
+    }, undefined, onFail);
+    const fail = () => { s.anim = true; };
+    if (p.kind === 'video') load(url.replace('hqdefault', 'maxresdefault'), () => load(url, fail)); else load(url, fail);
   });
 
   // ---------- Experience lanterns on the bridge ----------
@@ -604,7 +610,7 @@
           else {
             Object.assign(fr.style, { left: r.l + 'px', top: r.t + 'px', width: r.w + 'px', height: r.h + 'px' });
             const ifr = fr.firstChild, cw = Math.max(r.w, r.h * 16 / 9) * 1.32;
-            ifr.style.width = cw + 'px'; ifr.style.height = (cw * 9 / 16) + 'px';
+            ifr.style.width = '1280px'; ifr.style.height = '720px'; ifr.style.transform = `translate(-50%,-50%) scale(${cw / 1280})`;
           }
         }
       });
@@ -677,16 +683,17 @@
   // ---------- Loop ----------
   let sm = scrollY / innerHeight, last = performance.now(), lastArt = 0, first = true;
   W.train = train; W.camera = camera;
+  if (location.hostname === '127.0.0.1') window.__sizes = () => ({ canvas: canvas.width, scene: composer.renderTarget1.width, css: innerWidth, dpr: window.devicePixelRatio });
   if (location.hostname === '127.0.0.1') window.__render = (s, w, h) => {
     const W0 = innerWidth, H0 = innerHeight;
-    renderer.setPixelRatio(1); renderer.setSize(w, h, false); composer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
+    renderer.setPixelRatio(1); renderer.setSize(w, h, false); composer.setPixelRatio(1); composer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
     const fakeIW = Object.getOwnPropertyDescriptor(window, 'innerWidth'), fakeIH = Object.getOwnPropertyDescriptor(window, 'innerHeight');
     Object.defineProperty(window, 'innerWidth', { configurable: true, get: () => w }); Object.defineProperty(window, 'innerHeight', { configurable: true, get: () => h });
     sm = s; last = performance.now(); step(performance.now()); step(performance.now());
     const url = canvas.toDataURL('image/jpeg', 0.95);
     if (fakeIW) Object.defineProperty(window, 'innerWidth', fakeIW); else delete window.innerWidth;
     if (fakeIH) Object.defineProperty(window, 'innerHeight', fakeIH); else delete window.innerHeight;
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5)); resize();
+    resize();
     return url;
   };
   if (location.hostname === '127.0.0.1') window.__shot = (s, q = 0.75) => { scrollTo(0, s * innerHeight); sm = s; last = performance.now(); step(performance.now()); return canvas.toDataURL('image/jpeg', q); };
