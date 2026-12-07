@@ -516,7 +516,7 @@
   const SC = [
     { id: 'start', len: 1.3, tr: 0.7, arc: 9 },
     { id: 'projects', len: 4.0, tr: 0.6, arc: 10 },
-    { id: 'experience', len: 3.4, tr: 0.45, arc: 6 },
+    { id: 'experience', len: 4.6, tr: 0.45, arc: 6 },
     { id: 'skills', len: 2.0, tr: 0.5 },
     { id: 'education', len: 1.5, tr: 0.5 },
     { id: 'awards', len: 2.0, tr: 0.35 },
@@ -536,7 +536,7 @@
     (f) => lerp(1238, HEAD_B, ease.out(f)),
   ];
   const V = (x, y, z) => new T.Vector3(x, y, z);
-  const lanU = (f) => clamp((f - 0.11) / 0.66); // lantern walk finishes early so the last one holds before the next stop
+  const lanU = (f) => clamp((f - 0.38) / 0.46); // after the bridge reveal; finishes early so the last lantern holds
   function walkX(f) {
     const n = screens.length, u = clamp(f, 0, 1) * (n - 1), k = Math.min(n - 2, Math.floor(u)), fr = u - k;
     const e = smooth(0.18, 0.82, fr);
@@ -546,10 +546,17 @@
     (f, x) => ({ p: V(136 - f * 2, 8.3 + f * 0.6, 17), t: V(x - 16, 9.0, -2), fov: 50 }),
     (f) => { const cx = walkX(f); return { p: V(cx, W.WIN_CY + 0.35, -7.6), t: V(cx, W.WIN_CY + 0.35, 0), fov: 56, hf: 46 }; },
     (f, x) => {
-      const chase = { p: V(x - 26, 13.5, 19), t: V(x + 30, 12.8, 2) };
-      const n = LANX.length, u = lanU(f) * (n - 1), k = Math.min(n - 2, Math.floor(u)), lx = lerp(LANX[k], LANX[k + 1], smooth(0.22, 0.78, u - k));
-      const walk = { p: V(lx - 4.3, 15.2, 21.0), t: V(lx, 15.3, 13.9) }, w = smooth(0.05, 0.13, f);
-      return { p: chase.p.lerp(walk.p, w), t: chase.t.lerp(walk.t, w), fov: 52 };
+      // 1) chase the train off the avenue  2) swing out over the river for the whole bridge, sunset
+      // behind it  3) walk the lanterns, drifting out over the water between them.
+      const chase = { p: V(x - 26, 13.5, 19), t: V(x + 30, 12.8, 2), fov: 52 };
+      const reveal = { p: V(596 + clamp((f - 0.2) / 0.1) * 28, 34, -168), t: V(742, 24, 0), fov: 50 };
+      const n = LANX.length, u = lanU(f) * (n - 1), k = Math.min(n - 2, Math.floor(u)), e = smooth(0.2, 0.8, u - k), lx = lerp(LANX[k], LANX[k + 1], e);
+      const out = Math.sin(e * Math.PI);
+      const near = { p: V(lx - 4.3, 15.2, 21.0), t: V(lx, 15.3, 13.9) }, wide = { p: V(lx + 10, 26, 58), t: V(lx + 70, 14, -8) };
+      const walk = { p: near.p.lerp(wide.p, out), t: near.t.lerp(wide.t, out), fov: lerp(52, 56, out) };
+      const mix = (A, B, w2, lift) => ({ p: A.p.clone().lerp(B.p, w2).add(V(0, Math.sin(w2 * Math.PI) * lift, 0)), t: A.t.clone().lerp(B.t, w2), fov: lerp(A.fov, B.fov, w2) });
+      if (f < 0.2) return mix(chase, reveal, smooth(0.08, 0.2, f), 26);
+      return mix(reveal, walk, smooth(0.3, 0.38, f), 26);
     },
     (f, x) => ({ p: V(x - 28, 13, 7), t: V(x + 140, 112, -160), fov: 58 }),
     (f, x) => ({ p: V(HEAD_C + 26, 13.5 + f * 1.5, 13), t: V(HEAD_C - 120, 12, -4), fov: 54 }),

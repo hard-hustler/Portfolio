@@ -168,7 +168,7 @@
   plane(-900, SHORE_A, 24, 26, 0.05, walk); plane(-900, SHORE_A, 2.5, 4.5, 0.05, walk);
   const water = new T.Mesh(new T.PlaneGeometry(5000, 5000), new T.MeshStandardMaterial({ color: lin('#0b1222'), roughness: 0.28, metalness: 0.5 }));
   water.rotation.x = -Math.PI / 2; water.position.set(700, -6, 0); scene.add(water); W.water = water;
-  boxes([[SHORE_A - 2, -3, 60, 4, 6, 400], [SHORE_B + 2, -3, 60, 4, 6, 400], [700, -3, -138, 2400, 6, 4], [700, -3, -262, 2400, 6, 4]], '#2b2826');
+  boxes([[SHORE_A - 2, -3, 60, 4, 6, 400], [SHORE_B + 2, -3, 60, 4, 6, 400], [(-500 + SHORE_A) / 2, -3, -138, SHORE_A + 500, 6, 4], [(SHORE_B + 1900) / 2, -3, -138, 1900 - SHORE_B, 6, 4], [700, -3, -262, 2400, 6, 4]], '#2b2826');
   // lane dashes and crosswalks
   const dashes = [];
   for (let x = -880; x < SHORE_A - 10; x += 9) { dashes.push([x, 0.06, 14, 3, 0.02, 0.18]); }
