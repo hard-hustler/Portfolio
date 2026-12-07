@@ -163,10 +163,8 @@
   const asphaltTex = canvasTex(1024, 1024, (g, W2, H2) => {
     seed = 3131;
     g.fillStyle = '#3a3a3e'; g.fillRect(0, 0, W2, H2);
-    for (let i = 0; i < 6; i++) { g.fillStyle = `rgba(${rnd() < 0.5 ? '30,30,34' : '70,70,74'},${rr(0.25, 0.45)})`; const pw = rr(120, 380), ph = rr(90, 260); g.fillRect(rr(0, W2 - pw), rr(0, H2 - ph), pw, ph); }
-    for (let i = 0; i < 70000; i++) { const v = rnd() < 0.5 ? rr(20, 45) : rr(70, 115); g.fillStyle = `rgba(${v},${v},${v + 3},${rr(0.25, 0.8)})`; g.fillRect(rnd() * W2, rnd() * H2, rr(1, 2.6), rr(1, 2.6)); }
-    for (let i = 0; i < 14; i++) { const x = rnd() * W2, y = rnd() * H2, r = rr(20, 90); const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(10,10,12,.35)'); gr.addColorStop(1, 'rgba(10,10,12,0)'); g.fillStyle = gr; g.beginPath(); g.ellipse(x, y, r, r * rr(0.4, 0.9), rnd() * 3, 0, 7); g.fill(); }
-    g.strokeStyle = 'rgba(14,14,16,.7)'; g.lineWidth = 1.6;
+    for (let i = 0; i < 70000; i++) { const v = rnd() < 0.5 ? rr(38, 52) : rr(62, 82); g.fillStyle = `rgba(${v},${v},${v + 3},${rr(0.25, 0.6)})`; g.fillRect(rnd() * W2, rnd() * H2, rr(1, 2.6), rr(1, 2.6)); }
+    g.strokeStyle = 'rgba(24,24,27,.35)'; g.lineWidth = 1.2;
     for (let i = 0; i < 9; i++) { let x = rnd() * W2, y = rnd() * H2; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 18; k++) { x += rr(-22, 22); y += rr(-22, 22); g.lineTo(x, y); } g.stroke(); }
   });
   asphaltTex.wrapS = asphaltTex.wrapT = T.RepeatWrapping; asphaltTex.anisotropy = 16;
@@ -219,7 +217,6 @@
   boxes(cross, '#e4e2db', { rough: 0.7 });
   // manhole covers
   const mh = new T.MeshStandardMaterial({ color: lin('#2a2826'), roughness: 0.6, metalness: 0.6 });
-  for (let x = -870; x < SHORE_A - 20; x += rr(28, 46)) { const c = new T.Mesh(new T.CylinderGeometry(0.42, 0.42, 0.03, 20), mh); c.position.set(x, 0.015, pick([9, 12.3, 16.5, 19.6])); scene.add(c); }
   // river glints: city light on the water
   for (let i = 0; i < 90; i++) {
     const x = rr(SHORE_A + 10, SHORE_B - 10), z = pick([rr(-130, -20), rr(20, 250)]);
@@ -261,7 +258,8 @@
 
   // Street lamps and lit pools
   const poolTex = GLOW;
-  const poolMat = new T.MeshBasicMaterial({ map: poolTex, color: lin('#ffb866').multiplyScalar(0.35), transparent: true, blending: T.AdditiveBlending, depthWrite: false });
+  const POOL_BASE = lin('#ffb866').multiplyScalar(0.35);
+  const poolMat = new T.MeshBasicMaterial({ map: poolTex, color: POOL_BASE.clone(), transparent: true, blending: T.AdditiveBlending, depthWrite: false });
   const poles = [];
   function lamp(x, z, side) {
     poles.push([x, 3.6, z, 0.18, 7.2, 0.18], [x, 7.2, z + side * 0.9, 0.14, 0.14, 1.8]);
@@ -493,6 +491,7 @@
   const sunDir = new T.Vector3(), BASE_DIR = new T.Vector3(-1, 0.062, -0.003).normalize();
 
   W.setDay = (d, camPos, theta = 0, time = 0) => {
+    poolMat.color.copy(POOL_BASE).multiplyScalar(Math.max(0, 1 - d * 1.15));
     sunDir.copy(BASE_DIR).applyAxisAngle(new T.Vector3(0, 1, 0), theta);
     W.skyDay.rotation.y = theta;
     W.sun.userData.dir.copy(sunDir).multiplyScalar(2600);
